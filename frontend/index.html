@@ -80,7 +80,12 @@
 
         <section class="app-content">
             <header class="app-header"><span id="user-name"></span>님</header>
-            <h2>설비 목록</h2>
+            <div class="page-title">
+                <h2>설비 목록</h2>
+                <button type="button" id="refresh-button" class="button-secondary">새로고침</button>
+            </div>
+            <!-- 설비 카드가 JavaScript로 채워지는 자리 -->
+            <ul id="equipment-list" class="equipment-list"></ul>
         </section>
     </div>
     <script type="module" src="js/main.js"></script>

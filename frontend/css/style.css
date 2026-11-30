@@ -255,6 +255,48 @@ input[aria-invalid="true"] {
     color: var(--color-muted);
 }
 
+/* 10. 설비 목록 */
+.page-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.button-secondary {
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+
+.button-secondary:hover {
+    background: var(--color-bg);
+}
+
+/* 카드 폭이 240px 이상이 되도록, 화면에 맞춰 열 개수가 자동으로 정해짐 */
+.equipment-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.equipment-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.equipment-card strong {
+    font-size: 20px;
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {

@@ -1,5 +1,6 @@
 import { request } from './api.js';
 import { saveToken, getToken, removeToken } from './auth.js';
+import { loadEquipments, clearEquipments } from './equipments.js';
 
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
@@ -67,6 +68,7 @@ function showLoggedOut() {
     authView.hidden = false;
     showTab(false);
     userName.textContent = '';
+    clearEquipments();
 }
 
 async function showLoggedIn() {
@@ -74,6 +76,7 @@ async function showLoggedIn() {
     userName.textContent = me.name;
     authView.hidden = true;
     appView.hidden = false;
+    await loadEquipments();
 }
 
 // 3. 사용자의 행동에 반응하기
