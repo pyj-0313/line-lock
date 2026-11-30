@@ -2,6 +2,7 @@ import { request } from './api.js';
 import { saveToken, getToken, removeToken } from './auth.js';
 import { loadEquipments, clearEquipments } from './equipments.js';
 import { clearFieldErrors, showFieldErrors } from './forms.js';
+import { closeReservation } from './reservation.js';
 
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
@@ -50,6 +51,7 @@ function showLoggedOut() {
     showTab(false);
     userName.textContent = '';
     clearEquipments();
+    closeReservation();
 }
 
 async function showLoggedIn() {

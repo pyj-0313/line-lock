@@ -35,6 +35,17 @@ function createCard(equipment) {
     status.textContent = STATUS_LABELS[equipment.status] ?? equipment.status;
 
     card.append(number, status);
+    // 대기 중인 설비만 예약할 수 있음
+    if (equipment.status === 'IDLE') {
+        const reserveButton = document.createElement('button');
+        reserveButton.type = 'button';
+        reserveButton.className = 'reserve-button';
+        reserveButton.textContent = '예약하기';
+        reserveButton.addEventListener('click', () => {
+            window.dispatchEvent(new CustomEvent('equipment:reserve', { detail: equipment }));
+        });
+        card.append(reserveButton);
+    }
     return card;
 }
 

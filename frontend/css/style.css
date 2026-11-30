@@ -382,6 +382,59 @@ input[aria-invalid="true"] {
     }
 }
 
+/* 14. 설비 예약 */
+.reserve-button {
+    align-self: stretch;
+    margin-top: var(--space-1);
+}
+
+.reservation-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 560px;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.reservation-target {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-1);
+}
+
+textarea {
+    width: 100%;
+    padding: 12px;
+    font: inherit;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    resize: vertical;
+}
+
+textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+textarea[aria-invalid="true"] {
+    border-color: var(--status-fault);
+}
+
+.char-count {
+    align-self: flex-end;
+    color: var(--color-muted);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {
