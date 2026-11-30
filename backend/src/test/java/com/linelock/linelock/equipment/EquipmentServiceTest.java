@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 
 import com.linelock.linelock.global.exception.CustomException;
 import com.linelock.linelock.global.exception.ErrorCode;
@@ -25,6 +27,20 @@ public class EquipmentServiceTest {
 
     @InjectMocks // 가짜 equipmentRepository를 주입받는, 진짜 테스트 대상
     private EquipmentService equipmentService;
+
+    @Test
+    void findAll_설비번호순으로_조회한다() {
+        // given: "설비 번호 순 정렬"을 넘겨 조회하면 이 목록이 나온다고 약속
+        List<Equipment> equipments = List.of(new Equipment(), new Equipment());
+
+        when(equipmentRepository.findAll(Sort.by("equipmentNumber"))).thenReturn(equipments);
+
+        // when
+        List<Equipment> result = equipmentService.findAll();
+
+        // then: 정렬 조건이 다르면 위 약속과 맞지 않아 테스트가 실패함
+        assertThat(result).isEqualTo(equipments);
+    }
 
     @Test
     void findById_성공() {

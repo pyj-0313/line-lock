@@ -1,5 +1,7 @@
 package com.linelock.linelock.equipment;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +15,14 @@ import lombok.RequiredArgsConstructor;
 public class EquipmentController {
 
     private final EquipmentService equipmentService;
+
+    // GET /api/equipments : 전체 설비 목록 조회
+    @GetMapping
+    public List<EquipmentResponse> getEquipments() {
+        return equipmentService.findAll().stream()
+                .map(EquipmentResponse::from)
+                .toList();
+    }
 
     // GET /api/equipments/{id} : id로 설비 하나 조회
     // 엔티티가 아니라 EquipmentResponse(DTO)로 응답 -> version 같은 내부 필드가 밖으로 나가지 않음
