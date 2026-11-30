@@ -121,8 +121,7 @@ button:disabled {
 }
 
 /* 폼은 세로로 쌓고 너무 넓어지지 않게 함 */
-.auth-panel form,
-#user-section {
+.auth-panel form {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -179,7 +178,7 @@ input[aria-invalid="true"] {
     .auth {
         flex-direction: column;
     }
-    
+
     .auth-intro {
         flex: none;
         padding: var(--space-3);
@@ -197,6 +196,189 @@ input[aria-invalid="true"] {
 
     .auth-panel {
         justify-content: flex-start;
+    }
+}
+
+/* 9. 로그인한 뒤의 화면: 사이드바 + 본문 */
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 220px;
+    padding: var(--space-3) var(--space-2);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+}
+
+.sidebar-brand {
+    font-size: 20px;
+    color: var(--color-navy);
+}
+
+.sidebar-link {
+    display: block;
+    padding: 10px 12px;
+    color: var(--color-text);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+}
+
+.sidebar-link[aria-current='page'] {
+    color: var(--color-surface);
+    background: var(--color-primary);
+}
+
+/* margin-top: auto -> 남는 공간을 위쪽에 두어 버튼을 맨 아래로 보냄 */
+.sidebar-logout {
+    margin-top: auto;
+    color: var(--color-muted);
+    background: transparent;
+}
+
+.sidebar-logout:hover {
+    background: var(--color-bg);
+}
+
+.app-content{
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+}
+
+.app-header {
+    text-align: right;
+    color: var(--color-muted);
+}
+
+/* 10. 설비 목록 */
+.page-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.button-secondary {
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+
+.button-secondary:hover {
+    background: var(--color-bg);
+}
+
+/* 카드 폭이 240px 이상이 되도록, 화면에 맞춰 열 개수가 자동으로 정해짐 */
+.equipment-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.equipment-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.equipment-card strong {
+    font-size: 20px;
+}
+
+/* 11. 상태 배지: 색 점 + 글자 (색만으로 구분하지 않음) */
+.status-badge {
+    /* 기본값은 회색: 모르는 상태 값이 와도 글자는 보임 */
+    --badge-color: var(--color-muted);
+    --badge-text: var(--color-text);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--badge-text);
+    background: color-mix(in srgb, var(--badge-color) 10%, var(--color-surface));
+    border-radius: 999px;
+}
+
+.status-badge::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--badge-color);
+    border-radius: 50%;
+}
+
+.status-badge[data-status='IDLE'] {
+    --badge-color: var(--status-idle);
+    --badge-text: var(--status-idle-text);
+}
+
+.status-badge[data-status='RUNNING'] {
+    --badge-color: var(--status-running);
+    --badge-text: var(--status-running-text);
+}
+
+.status-badge[data-status='MAINTENANCE'] {
+    --badge-color: var(--status-maintenance);
+    --badge-text: var(--status-maintenance-text);
+}
+
+/* 12. 목록 상태 안내 (불러오는 중, 빈 목록, 오류) */
+.list-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-4);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+/* 13. 좁은 화면(태블릿 이하): 사이드바를 위쪽 가로 메뉴로 바꿈 */
+@media (max-width: 900px) {
+    .app {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+        gap: var(--space-2);
+        padding: var(--space-2);
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    /* 좁아도 메뉴 글자가 두 줄로 쪼개지지 않게 함 */
+    .sidebar-brand,
+    .sidebar-link,
+    .sidebar-logout {
+        white-space: nowrap;
+    }
+
+    .sidebar-logout {
+        margin-top: 0;
+        margin-left: auto;
+    }
+
+    .app-content {
+        padding: var(--space-2);
     }
 }
 
