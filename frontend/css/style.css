@@ -297,6 +297,46 @@ input[aria-invalid="true"] {
     font-size: 20px;
 }
 
+/* 11. 상태 배지: 색 점 + 글자 (색만으로 구분하지 않음) */
+.status-badge {
+    /* 기본값은 회색: 모르는 상태 값이 와도 글자는 보임 */
+    --badge-color: var(--color-muted);
+    --badge-text: var(--color-text);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--badge-text);
+    background: color-mix(in srgb, var(--badge-color) 10%, var(--color-surface));
+    border-radius: 999px;
+}
+
+.status-badge::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--badge-color);
+    border-radius: 50%;
+}
+
+.status-badge[data-status='IDLE'] {
+    --badge-color: var(--status-idle);
+    --badge-text: var(--status-idle-text);
+}
+
+.status-badge[data-status='RUNNING'] {
+    --badge-color: var(--status-running);
+    --badge-text: var(--status-running-text);
+}
+
+.status-badge[data-status='MAINTENANCE'] {
+    --badge-color: var(--status-maintenance);
+    --badge-text: var(--status-maintenance-text);
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {
