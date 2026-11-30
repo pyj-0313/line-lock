@@ -349,6 +349,39 @@ input[aria-invalid="true"] {
     border-radius: var(--radius-md);
 }
 
+/* 13. 좁은 화면(태블릿 이하): 사이드바를 위쪽 가로 메뉴로 바꿈 */
+@media (max-width: 900px) {
+    .app {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        flex-direction: row;
+        align-items: center;
+        width: auto;
+        gap: var(--space-2);
+        padding: var(--space-2);
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    /* 좁아도 메뉴 글자가 두 줄로 쪼개지지 않게 함 */
+    .sidebar-brand,
+    .sidebar-link,
+    .sidebar-logout {
+        white-space: nowrap;
+    }
+
+    .sidebar-logout {
+        margin-top: 0;
+        margin-left: auto;
+    }
+
+    .app-content {
+        padding: var(--space-2);
+    }
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {
