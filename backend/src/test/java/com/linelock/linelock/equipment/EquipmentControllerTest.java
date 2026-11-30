@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -120,5 +122,52 @@ public class EquipmentControllerTest {
                 mockMvc.perform(get("/api/equipments/abc"))
                                 .andExpect(status().isBadRequest())
                                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+
+        @Test
+        @WithMockUser
+        void getEquipments_성공이고_version은_없다() throws Exception {
+                // given: version까지 채운 설비 2개
+                Equipment first = new Equipment();
+                first.setId(1L);
+                first.setEquipmentNumber("EQ-001");
+                first.setStatus(EquipmentStatus.IDLE);
+                first.setVersion(5L);
+
+                Equipment second = new Equipment();
+                second.setId(2L);
+                second.setEquipmentNumber("EQ-002");
+                second.setStatus(EquipmentStatus.RUNNING);
+
+                when(equipmentService.findAll()).thenReturn(List.of(first, second));
+
+                // when & then: 서비스가 준 순서대로 내려오고, 내부 필드(version)는 응답에 없어야 함
+                mockMvc.perform(get("/api/equipments"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.length()").value(2))
+                                .andExpect(jsonPath("$[0].equipmentNumber").value("EQ-001"))
+                                .andExpect(jsonPath("$[0].status").value("IDLE"))
+                                .andExpect(jsonPath("$[1].equipmentNumber").value("EQ-002"))
+                                .andExpect(jsonPath("$[0].version").doesNotExist());
+        }
+
+        @Test
+        @WithMockUser
+        void getEquipments_설비가_없으면_빈배열() throws Exception {
+                // given
+                when(equipmentService.findAll()).thenReturn(List.of());
+
+                // when & then: 없는 것은 에러(404)가 아니라 빈 목록
+                mockMvc.perform(get("/api/equipments"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$").isArray())
+                                .andExpect(jsonPath("$").isEmpty());
+        }
+
+        @Test
+        void getEquipments_인증없으면_401() throws Exception {
+                mockMvc.perform(get("/api/equipments"))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         }
 }
