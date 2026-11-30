@@ -4,13 +4,13 @@ import { saveToken, getToken, removeToken } from './auth.js';
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
 const signupForm = document.querySelector('#signup-form');
-const userSection = document.querySelector('#user-section');
 const userName = document.querySelector('#user-name');
 const logoutButton = document.querySelector('#logout-button');
 const message = document.querySelector('#message');
-const authTabs = document.querySelector('#auth-tabs');
 const loginTab = document.querySelector('#login-tab');
 const signupTab = document.querySelector('#signup-tab');
+const authView = document.querySelector('#auth-view');
+const appView = document.querySelector('#app-view');
 
 // 2. 화면을 바꾸는 함수들
 // textContent는 글자를 그대로 넣어서, 서버 값에 HTML이 섞여도 실행되지 않음 (XSS 방지)
@@ -63,19 +63,17 @@ function showTab(isSignup) {
 }
 
 function showLoggedOut() {
-    authTabs.hidden = false;
+    appView.hidden = true;
+    authView.hidden = false;
     showTab(false);
-    userSection.hidden = true;
     userName.textContent = '';
 }
 
 async function showLoggedIn() {
     const me = await request('/api/users/me');
     userName.textContent = me.name;
-    authTabs.hidden = true;
-    loginForm.hidden = true;
-    signupForm.hidden = true;
-    userSection.hidden = false;
+    authView.hidden = true;
+    appView.hidden = false;
 }
 
 // 3. 사용자의 행동에 반응하기

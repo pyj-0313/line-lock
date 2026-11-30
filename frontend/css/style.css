@@ -121,8 +121,7 @@ button:disabled {
 }
 
 /* 폼은 세로로 쌓고 너무 넓어지지 않게 함 */
-.auth-panel form,
-#user-section {
+.auth-panel form {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -179,7 +178,7 @@ input[aria-invalid="true"] {
     .auth {
         flex-direction: column;
     }
-    
+
     .auth-intro {
         flex: none;
         padding: var(--space-3);
@@ -198,6 +197,62 @@ input[aria-invalid="true"] {
     .auth-panel {
         justify-content: flex-start;
     }
+}
+
+/* 9. 로그인한 뒤의 화면: 사이드바 + 본문 */
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 220px;
+    padding: var(--space-3) var(--space-2);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+}
+
+.sidebar-brand {
+    font-size: 20px;
+    color: var(--color-navy);
+}
+
+.sidebar-link {
+    display: block;
+    padding: 10px 12px;
+    color: var(--color-text);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+}
+
+.sidebar-link[aria-current='page'] {
+    color: var(--color-surface);
+    background: var(--color-primary);
+}
+
+/* margin-top: auto -> 남는 공간을 위쪽에 두어 버튼을 맨 아래로 보냄 */
+.sidebar-logout {
+    margin-top: auto;
+    color: var(--color-muted);
+    background: transparent;
+}
+
+.sidebar-logout:hover {
+    background: var(--color-bg);
+}
+
+.app-content{
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+}
+
+.app-header {
+    text-align: right;
+    color: var(--color-muted);
 }
 
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
