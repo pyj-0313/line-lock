@@ -337,6 +337,18 @@ input[aria-invalid="true"] {
     --badge-text: var(--status-maintenance-text);
 }
 
+/* 12. 목록 상태 안내 (불러오는 중, 빈 목록, 오류) */
+.list-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-4);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {

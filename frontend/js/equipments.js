@@ -9,6 +9,16 @@ const STATUS_LABELS = {
 
 const list = document.querySelector('#equipment-list');
 const refreshButton = document.querySelector('#refresh-button');
+const stateBox = document.querySelector('#equipment-state');
+const stateText = document.querySelector('#equipment-state-text');
+const retryButton = document.querySelector('#retry-button');
+
+//목록 자리에 안내를 보여줌. 다시 시도 버튼은 실패했을 때만 필요
+function showState(text, canRetry = false) {
+    stateText.textContent = text;
+    retryButton.hidden = !canRetry;
+    stateBox.hidden = false;
+}
 
 // 설비 하나를 카드 요소로 만듦
 // 서버 값은 innerHTML이 아니라 textContent로 넣어서, 값에 HTML이 섞여도 실행되지 않음(XSS 방지)
@@ -29,13 +39,34 @@ function createCard(equipment) {
 }
 
 export async function loadEquipments() {
-    const equipments = await request('/api/equipments');
-    //기존 카드를 모두 지우고 새 카드로 바꿈 (새로고침해도 중복으로 쌓이지 않음)
-    list.replaceChildren(...equipments.map(createCard));
+    list.replaceChildren();
+    showState('불러오는 중입니다...');
+    refreshButton.disabled = true;
+
+    try {
+        const equipments = await request('/api/equipments');
+        // 기존 카드를 모두 지우고 새 카드로 바꿈 (새로고침해도 중복으로 쌓이지 않음)
+        list.replaceChildren(...equipments.map(createCard));
+
+        if (equipments.length === 0) {
+            showState('등록된 설비가 없습니다.');
+        } else {
+            stateBox.hidden = true;
+        }
+    } catch (error) {
+        // 로그인 만료는 api.js가 알리고 main.js가 로그인 화면으로 바꿈
+        if (error.code === 'UNAUTHORIZED') {
+            return;
+        }
+        showState(error.message, true);
+    } finally {
+        refreshButton.disabled = false;
+    }
 }
 
 export function clearEquipments() {
     list.replaceChildren();
+    stateBox.hidden = true;
 }
-
 refreshButton.addEventListener('click', loadEquipments);
+retryButton.addEventListener('click', loadEquipments);
