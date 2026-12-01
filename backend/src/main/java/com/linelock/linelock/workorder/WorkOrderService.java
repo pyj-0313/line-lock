@@ -1,5 +1,9 @@
 package com.linelock.linelock.workorder;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.redisson.api.RLock;
@@ -27,6 +31,7 @@ public class WorkOrderService {
     private final RedissonClient redissonClient; // Redis 분산락(RLock)을 얻기 위한 클라이언트
     private final TransactionTemplate transactionTemplate; // 코드의 원하는 구간만 트랜잭션으로 묶는 도구
     private final ReservationPolicy reservationPolicy; // 시간과 설비 상태에 대한 예약 규칙 검사
+    private final Clock clock; // "오늘"의 기준
 
     // WorkOrder를 id로 조회. 없으면 WORK_ORDER_NOT_FOUND(404). 접근 권한은 검사하지 않는 순수 조회라서,
     // 사용자에게 보여줄 조회는 아래 findById(id, loginId)를 써야 함
@@ -127,6 +132,19 @@ public class WorkOrderService {
 
         // 인자가 (Long, WorkOrder)라서 자기 자신이 아니라 기존 메서드(락 로직)가 호출됨
         return reserve(equipmentId, workOrder);
+    }
+
+    // 설비의 하루 예약 현황, 날짜를 주지 않으면 오늘
+    public List<WorkOrder> findDailyReservations(Long equipmentId, LocalDate date) {
+        // 없는 설비는 빈 목록이 아니라 404: "예약이 없음"과 "설비가 없음"은 다른 상황
+        if (!equipmentRepository.existsById(equipmentId)) {
+            throw new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND);
+        }
+        LocalDate target = date != null ? date : LocalDate.now(clock);
+        LocalDateTime dayStart = target.atStartOfDay();
+        // 하루 = 그 날 00:00부터 다음 날 00:00까지
+        return workOrderRepository.findOverlapping(equipmentId, WorkOrderStatus.CONFIRMED, dayStart,
+                dayStart.plusDays(1));
     }
 
 }
