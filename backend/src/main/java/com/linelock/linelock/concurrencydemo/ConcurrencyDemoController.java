@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.linelock.linelock.workorder.WorkOrder;
-import com.linelock.linelock.workorder.WorkOrderService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,7 +26,7 @@ public class ConcurrencyDemoController {
     private final NoLockReserveService noLockReserveService;
     private final OptimisticReserveService optimisticReserveService;
     private final PessimisticReserveService pessimisticReserveService;
-    private final WorkOrderService workOrderService;
+    private final RedisReserveService redisReserveService;
     private final MemoryLockReserveService memoryLockReserveService;
 
     @PostMapping("/no-lock/{equipmentId}")
@@ -36,7 +35,7 @@ public class ConcurrencyDemoController {
     }
 
     @PostMapping("/pessimistic/{equipmentId}")
-    public WorkOrder pessimistic(@PathVariable Long equipmentId, @RequestBody WorkOrder workOrder ) {
+    public WorkOrder pessimistic(@PathVariable Long equipmentId, @RequestBody WorkOrder workOrder) {
         return pessimisticReserveService.reserve(equipmentId, workOrder);
     }
 
@@ -46,8 +45,8 @@ public class ConcurrencyDemoController {
     }
 
     @PostMapping("/redis/{equipmentId}")
-    public WorkOrder workOrder(@PathVariable Long equipmentId, @RequestBody WorkOrder workOrder) {
-        return workOrderService.reserve(equipmentId, workOrder);
+    public WorkOrder redis(@PathVariable Long equipmentId, @RequestBody WorkOrder workOrder) {
+        return redisReserveService.reserve(equipmentId, workOrder);
     }
 
     @PostMapping("/memory-lock/{equipmentId}")

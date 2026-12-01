@@ -112,8 +112,8 @@ public class WorkOrderService {
     }
 
     // 컨트롤러가 호출하는 예약의 "입구". 요청 DTO를 엔티티로 조립한 뒤 위의 reserve(Long, WorkOrder)에 넘기는 역할만 함
-    // 락 로직은 기존 메서드 한 곳에만 두고 이 입구 메서드는 락을 직접 다루지 않음 -> concurrencydemo의 /redis 엔드포인트가
-    // 기존 시그니처를 그대로 쓰고 있어서, 시그니처를 바꾸는 대신 같은 이름의 메서드를 하나 더 둠(오버로딩: 파라미터가 달라서 구분됨)
+    // 락 로직은 위의 reserve(Long, WorkOrder) 한 곳에만 두고 이 입구 메서드는 락을 직접 다루지 않음
+    // (같은 이름의 메서드를 둔 오버로딩: 파라미터가 달라서 구분됨)
     // 요청자는 요청 본문이 아니라 로그인한 사용자(loginId)로 서버가 직접 조회 -> 다른 사람 이름으로 예약하는 위조를 차단
     // 상태(CONFIRMED)는 여기서 정하지 않고 기존 reserve 안에서 서버가 정함
     public WorkOrder reserve(Long equipmentId, ReserveRequest request, String loginId) {
