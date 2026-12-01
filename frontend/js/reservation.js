@@ -1,4 +1,6 @@
-import { clearFieldErrors } from "./forms.js";
+import { request } from "./api.js";
+import { loadEquipments } from "./equipments.js";
+import { clearFieldErrors, showFieldErrors } from "./forms.js";
 
 const equipmentPage = document.querySelector('#equipment-page');
 const reservationPage = document.querySelector('#reservation-page');
@@ -8,6 +10,15 @@ const description = document.querySelector('#description');
 const descriptionCount = document.querySelector('#description-count');
 const cancelButton = document.querySelector('#reservation-cancel');
 const listLink = document.querySelector('.sidebar-link');
+const message = document.querySelector('#reservation-message');
+const notice = document.querySelector('#equipment-notice');
+
+// 지금 예약 화면에서 고른 설비
+let selectedEquipment = null;
+
+function showMessage(text) {
+    message.textContent = text;
+}
 
 function updateCount() {
     descriptionCount.textContent = `${description.value.length} / ${description.maxLength}`;
@@ -18,6 +29,9 @@ function openReservation(equipment) {
     form.reset();
     clearFieldErrors();
     updateCount();
+    showMessage('');
+    notice.hidden = true;
+    selectedEquipment = equipment;
     equipmentNumber.textContent = equipment.equipmentNumber;
 
     equipmentPage.hidden = true;
@@ -28,6 +42,7 @@ function openReservation(equipment) {
 export function closeReservation() {
     reservationPage.hidden = true;
     equipmentPage.hidden = false;
+    notice.hidden = true;
 }
 
 // 카드의 예약 버튼이 보내는 신호를 받음
@@ -37,6 +52,38 @@ description.addEventListener('input', updateCount);
 cancelButton.addEventListener('click', closeReservation);
 listLink.addEventListener('click', closeReservation);
 
-form.addEventListener('submit', (event) => {
-    event.preventDefault(); // 서버로 보내는 부분은 다음 단계에서 작성
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showMessage('');
+    clearFieldErrors();
+
+    const body = Object.fromEntries(new FormData(form));
+    // 비어 있는 시간은 빈 글자가 아니라 null로 보내야 서버가 "시간을 입력해주세요"라고 알려줌
+    body.startTime = body.startTime || null;
+    body.endTime = body.endTime || null;
+
+    const equipment = selectedEquipment;
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+
+    try {
+        await request(`/api/workorders/${equipment.id}/reserve`, { method: 'POST', body });
+        closeReservation();
+        notice.textContent = `${equipment.equipmentNumber} 예약이 완료됐습니다.`;
+        notice.hidden = false;
+        // 바뀐 상태(가동)를 보여주기 위해 목록을 다시 불러옴
+        await loadEquipments();
+    } catch (error) {
+        //로그인 만료는 api.js가 알리고 main.js가 로그인 화면으로 바꿈
+        if (error.code === 'UNAUTHORIZED') {
+            return;
+        }
+        if (error.fieldErrors) {
+            showFieldErrors(form, error.fieldErrors, showMessage);
+            return;
+        }
+        showMessage(error.message);
+    } finally {
+        submitButton.disabled = false;
+    }
 });
