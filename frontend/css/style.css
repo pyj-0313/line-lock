@@ -244,7 +244,7 @@ input[aria-invalid="true"] {
     background: var(--color-bg);
 }
 
-.app-content{
+.app-content {
     flex: 1;
     min-width: 0;
     padding: var(--space-3) var(--space-4);
@@ -380,6 +380,79 @@ input[aria-invalid="true"] {
     .app-content {
         padding: var(--space-2);
     }
+}
+
+/* 14. 설비 예약 */
+.reserve-button {
+    align-self: stretch;
+    margin-top: var(--space-1);
+}
+
+.reservation-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 560px;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.reservation-target {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-1);
+}
+
+textarea {
+    width: 100%;
+    padding: 12px;
+    font: inherit;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    resize: vertical;
+}
+
+textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+textarea[aria-invalid="true"] {
+    border-color: var(--status-fault);
+}
+
+.char-count {
+    align-self: flex-end;
+    color: var(--color-muted);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+/* 15. 예약 안내 문구 */
+.notice {
+    padding: 12px var(--space-2);
+    color: var(--status-running-text);
+    background: color-mix(in srgb, var(--status-running) 10%, var(--color-surface));
+    border-radius: var(--radius-sm);
+}
+
+.form-message {
+    color: var(--color-danger);
+}
+
+.form-message:empty {
+    display: none;
+}
+
+#reservation-back {
+    margin-bottom: var(--space-2);
 }
 
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */

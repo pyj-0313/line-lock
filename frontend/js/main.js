@@ -1,6 +1,8 @@
 import { request } from './api.js';
 import { saveToken, getToken, removeToken } from './auth.js';
 import { loadEquipments, clearEquipments } from './equipments.js';
+import { clearFieldErrors, showFieldErrors } from './forms.js';
+import { closeReservation } from './reservation.js';
 
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
@@ -19,33 +21,13 @@ function showMessage(text) {
     message.textContent = text;
 }
 
-function clearFieldErrors() {
-    document.querySelectorAll('.field-error').forEach((slot) => (slot.textContent = ''));
-    document.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
-}
-
-// 서버가 알려준 필드 이름에 해당하는 칸 아래에 사유를 보여줌
-function showFieldErrors(form, fieldErrors) {
-    fieldErrors.forEach((fieldError) => {
-        const slot = form.querySelector(`[data-error-for="${fieldError.field}"]`);
-        // 화면에 해당 칸이 없는 오류는 놓치지 않도록 위쪽 안내 자리에 보여줌
-        if (!slot) {
-            showMessage(fieldError.message);
-            return;
-        }
-        // 한 칸에 사유가 여러 개일 수 있어서 이어 붙임
-        slot.textContent = `${slot.textContent} ${fieldError.message}`.trim();
-        form.elements.namedItem(fieldError.field).setAttribute('aria-invalid', 'true');
-    });
-}
-
 function showError(error, form) {
     // 만료 안내는 아래 auth:expired에서 보여주므로 덮어쓰지 않음
     if (error.code === 'UNAUTHORIZED') {
         return;
     }
     if (form && error.fieldErrors) {
-        showFieldErrors(form, error.fieldErrors);
+        showFieldErrors(form, error.fieldErrors, showMessage);
         return;
     }
     showMessage(error.message);
@@ -69,6 +51,7 @@ function showLoggedOut() {
     showTab(false);
     userName.textContent = '';
     clearEquipments();
+    closeReservation();
 }
 
 async function showLoggedIn() {

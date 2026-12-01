@@ -80,19 +80,60 @@
 
         <section class="app-content">
             <header class="app-header"><span id="user-name"></span>님</header>
-            <div class="page-title">
-                <h2>설비 목록</h2>
-                <button type="button" id="refresh-button" class="button-secondary">새로고침</button>
-            </div>
+            <div id="equipment-page">
+                <div class="page-title">
+                    <h2>설비 목록</h2>
+                    <button type="button" id="refresh-button" class="button-secondary">새로고침</button>
+                </div>
+                <!-- 예약 성공 안내 -->
+                 <p id="equipment-notice" class="notice" role="status" hidden></p>
 
-            <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
-            <div id="equipment-state" class="list-state" hidden>
-                <p id="equipment-state-text" role="status"></p>
-                <button type="button" id="retry-button" class="button-secondary">다시 시도</button>
-            </div>
+                <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
+                <div id="equipment-state" class="list-state" hidden>
+                    <p id="equipment-state-text" role="status"></p>
+                    <button type="button" id="retry-button" class="button-secondary">다시 시도</button>
+                </div>
 
-            <!-- 설비 카드가 JavaScript로 채워지는 자리 -->
-            <ul id="equipment-list" class="equipment-list"></ul>
+                <!-- 설비 카드가 JavaScript로 채워지는 자리 -->
+                <ul id="equipment-list" class="equipment-list"></ul>
+            </div>
+            <!-- 설비 예약 화면 (처음에는 숨김!) -->
+            <div id="reservation-page" hidden>
+                <div class="page-title">
+                    <h2>설비 예약</h2>
+                </div>
+
+                <!-- 입력칸과 상관없는 오류 안내 -->
+                 <p id="reservation-message" class="form-message" role="alert"></p>
+                 <button type="button" id="reservation-back" class="button-secondary" hidden>목록 새로고침</button>
+                <form id="reservation-form" class="reservation-form">
+                    <p class="reservation-target">
+                        <span>설비 번호</span>
+                        <strong id="reservation-equipment"></strong>
+                    </p>
+
+                    <label for="description">작업 내용</label>
+                    <textarea id="description" name="description" rows="4" maxlength="255"
+                        aria-describedby="description-error"></textarea>
+                    <small id="description-count" class="char-count">0 / 255</small>
+                    <small id="description-error" class="field-error" data-error-for="description"></small>
+
+                    <label for="start-time">시작 시간</label>
+                    <input id="start-time" name="startTime" type="datetime-local" aria-describedby="start-time-error">
+                    <small id="start-time-error" class="field-error" data-error-for="startTime"></small>
+
+                    <label for="end-time">종료 시간</label>
+                    <input id="end-time" name="endTime" type="datetime-local"
+                        aria-describedby="end-time-error end-order-error">
+                    <small id="end-time-error" class="field-error" data-error-for="endTime"></small>
+                    <small id="end-order-error" class="field-error" data-error-for="endAfterStart"></small>
+
+                    <div class="form-actions">
+                        <button type="button" id="reservation-cancel" class="button-secondary">취소</button>
+                        <button type="submit">예약하기</button>
+                    </div>
+                </form>
+            </div>
         </section>
     </div>
     <script type="module" src="js/main.js"></script>
