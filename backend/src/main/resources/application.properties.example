@@ -19,3 +19,6 @@ cors.allowed-origins=http://localhost:5500
 
 # Redis 접속 주소 (Redisson 분산락이 사용). 환경(로컬/테스트/운영)마다 달라서 설정으로 뺌
 redis.address=redis://127.0.0.1:6379
+
+# 한 번에 예약할 수 있는 최대 시간. 장기 점유를 막기 위한 상한이며 현장마다 달라서 설정으로 뺌 (예: 8h, 24h)
+reservation.max-duration=24h
