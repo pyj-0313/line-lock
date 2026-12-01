@@ -9,7 +9,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linelock.linelock.equipment.Equipment;
 import com.linelock.linelock.equipment.EquipmentRepository;
-import com.linelock.linelock.equipment.EquipmentStatus;
 import com.linelock.linelock.global.exception.CustomException;
 import com.linelock.linelock.global.exception.ErrorCode;
 import com.linelock.linelock.user.User;
@@ -27,6 +26,7 @@ public class WorkOrderService {
     private final UserRepository userRepository; // UserRepository를 주입받음
     private final RedissonClient redissonClient; // Redis 분산락(RLock)을 얻기 위한 클라이언트
     private final TransactionTemplate transactionTemplate; // 코드의 원하는 구간만 트랜잭션으로 묶는 도구
+    private final ReservationPolicy reservationPolicy; // 시간과 설비 상태에 대한 예약 규칙 검사
 
     // WorkOrder를 id로 조회. 없으면 WORK_ORDER_NOT_FOUND(404). 접근 권한은 검사하지 않는 순수 조회라서,
     // 사용자에게 보여줄 조회는 아래 findById(id, loginId)를 써야 함
@@ -62,9 +62,9 @@ public class WorkOrderService {
         return workOrder;
     }
 
-    // 설비를 예약하는 메서드. Redis 분산락(RLock)으로 동시 접근을 막음 -> 동시성 로드맵 4단계(마지막)
-    // 이 락은 서버가 여러 대여도 전부 같은 Redis를 바라보므로, DB 하나에만 의존하던 이전 단계들과 달리
-    // "서버 프로세스가 여러 개"인 상황까지 대비한 방식임
+    // 설비의 "시간대"를 예약하는 메서드. 설비 상태는 바꾸지 않음 (상태는 실제 기계의 상태이고, 예약은 시간표)
+    // 겹침 검사는 "없는지 조회한 뒤 새 행을 추가"하는 방식이라, 그 사이에 다른 요청이 끼어들면 둘 다 통과함
+    // -> 설비별 Redis 분산락으로 같은 설비의 예약을 차례로 처리함 (서버가 여러 대여도 같은 Redis를 바라봄)
     public WorkOrder reserve(Long equipmentId, WorkOrder workOrder) {
         // equipmentId별로 서로 다른 락 -> 설비 1번을 잠갔다고 설비 2번 예약까지 막히지 않음
         RLock lock = redissonClient.getLock("equipment-lock:" + equipmentId);
@@ -77,27 +77,22 @@ public class WorkOrderService {
                 // 5초를 기다려도 락을 못 얻음 = 같은 설비를 다른 요청이 계속 처리 중 -> 409로 응답
                 throw new CustomException(ErrorCode.LOCK_ACQUISITION_FAILED);
             }
-            // 락을 획득한 시점부터는 이 equipmentId에 대해 전 세계에서 나 하나만 실행 중이라고 보장됨
-            // -> 비관적/낙관적 락 때와 달리 DB 자체의 잠금이나 버전 체크에 기댈 필요가 없어짐
-            // 설비 상태 변경과 작업지시 저장을 하나의 트랜잭션으로 묶음 -> 중간에 실패하면 둘 다 취소됨
-            // 순서가 중요: 락 획득 -> 트랜잭션 시작 -> 저장 -> 커밋 -> 락 해제
-            // 메서드에 @Transactional을 붙이면 커밋이 락 해제보다 늦어져서, 그 틈에 다른 요청이 옛 상태(IDLE)를 읽을 수 있음
+            // 순서가 중요: 락 획득 -> 트랜잭션 시작 -> 검사와 저장 -> 커밋 -> 락 해제
+            // 메서드에 @Transactional을 붙이면 커밋이 락 해제보다 늦어져서, 다음 요청이 아직 커밋 안 된 예약을 못 보고 통과함
             // execute()는 커밋까지 마치고 돌아오므로, finally의 unlock()은 항상 커밋 뒤에 실행됨
             return transactionTemplate.execute(status -> {
                 Equipment equipment = equipmentRepository.findById(equipmentId)
                         .orElseThrow(() -> new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND));
-                if (equipment.getStatus() == EquipmentStatus.IDLE) {
-                    equipment.setStatus(EquipmentStatus.RUNNING);
-                    equipmentRepository.saveAndFlush(equipment);
-
-                    workOrder.setEquipment(equipment);
-                    workOrder.setRequester(userRepository.getReferenceById(workOrder.getRequester().getId()));
-                    workOrder.setStatus(WorkOrderStatus.CONFIRMED);
-                    return workOrderRepository.save(workOrder);
+                reservationPolicy.validate(equipment, workOrder.getStartTime(), workOrder.getEndTime());
+                if (workOrderRepository.existsOverlap(equipmentId, WorkOrderStatus.CONFIRMED,
+                        workOrder.getStartTime(), workOrder.getEndTime())) {
+                    throw new CustomException(ErrorCode.RESERVATION_TIME_CONFLICT);
                 }
 
-                // 락을 얻고 확인해보니 이미 RUNNING -> 앞선 요청이 먼저 예약을 끝낸 것. 설비 현재 상태와 충돌이라 409로 응답
-                throw new CustomException(ErrorCode.EQUIPMENT_IN_USE);
+                workOrder.setEquipment(equipment);
+                workOrder.setRequester(userRepository.getReferenceById(workOrder.getRequester().getId()));
+                workOrder.setStatus(WorkOrderStatus.CONFIRMED);
+                return workOrderRepository.save(workOrder);
             });
         } catch (InterruptedException e) {
             // 락 대기 중 스레드가 멈추라는 신호를 받은 경우. 신호를 다시 표시해두고(interrupt),

@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -22,7 +24,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -59,6 +64,17 @@ public class WorkOrderIntegrationTest {
         registry.add("redis.address", () -> "redis://" + redis.getHost() + ":" + redis.getMappedPort(6379));
     }
 
+    // 실행하는 날짜와 상관없이 같은 결과가 나오도록 "지금"을 2026-12-01 07:00으로 고정
+    @TestConfiguration
+    static class FixedClockConfig {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            ZoneId seoul = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(LocalDateTime.of(2026, 12, 1, 7, 0).atZone(seoul).toInstant(), seoul);
+        }
+    }
+
     @Autowired
     private WorkOrderService workOrderService;
 
@@ -82,22 +98,71 @@ public class WorkOrderIntegrationTest {
     }
 
     @Test
-    void 동시에_예약해도_한_건만_성공한다() throws Exception {
-        // given: 대기 중인 설비 하나에 10개의 요청이 몰리는 상황
+    void 같은_시간대를_동시에_예약하면_한_건만_성공한다() throws Exception {
+        // given: 같은 설비, 같은 시간대로 10개의 요청
         Equipment equipment = saveIdleEquipment();
         saveUser("it-user");
-        int requestCount = 10;
-        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
-        CountDownLatch ready = new CountDownLatch(requestCount); // 모든 스레드가 준비됐는지 세는 문
+        List<ReserveRequest> requests = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            requests.add(request());
+        }
+
+        // when
+        List<String> outcomes = reserveConcurrently(equipment.getId(), requests);
+
+        // then
+        assertThat(outcomes).filteredOn(outcome -> outcome.equals("SUCCESS")).hasSize(1);
+        assertThat(outcomes).filteredOn(outcome -> !outcome.equals("SUCCESS")).hasSize(9)
+                .isSubsetOf(ErrorCode.RESERVATION_TIME_CONFLICT.name(), ErrorCode.LOCK_ACQUISITION_FAILED.name());
+        assertThat(workOrderRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 겹치지_않는_시간대를_동시에_예약하면_모두_성공한다() throws Exception {
+        // given: 08시부터 한 시간씩 이어지는 10개의 시간대 (앞뒤가 맞닿음)
+        Equipment equipment = saveIdleEquipment();
+        saveUser("it-user");
+        List<ReserveRequest> requests = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            LocalTime start = LocalTime.of(8, 0).plusHours(i);
+            requests.add(new ReserveRequest("통합 테스트 작업", at(start), at(start.plusHours(1))));
+        }
+
+        // when
+        List<String> outcomes = reserveConcurrently(equipment.getId(), requests);
+
+        // then
+        assertThat(outcomes).containsOnly("SUCCESS");
+        assertThat(workOrderRepository.count()).isEqualTo(10);
+    }
+
+    @Test
+    void 예약해도_설비_상태는_바뀌지_않는다() {
+        // given
+        Equipment equipment = saveIdleEquipment();
+        saveUser("it-user");
+
+        // when
+        workOrderService.reserve(equipment.getId(), request(), "it-user");
+
+        // then
+        Equipment found = equipmentRepository.findById(equipment.getId()).orElseThrow();
+        assertThat(found.getStatus()).isEqualTo(EquipmentStatus.IDLE);
+    }
+
+    // 모든 요청을 같은 순간에 출발시키고, 각 요청의 결과(SUCCESS 또는 에러 코드)를 모음
+    private List<String> reserveConcurrently(Long equipmentId, List<ReserveRequest> requests) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(requests.size());
+        CountDownLatch ready = new CountDownLatch(requests.size()); // 모든 스레드가 준비됐는지 세는 문
         CountDownLatch start = new CountDownLatch(1); // 한 번 열면 모두 동시에 출발하는 문
         List<Future<String>> futures = new ArrayList<>();
 
-        for (int i = 0; i < requestCount; i++) {
+        for (ReserveRequest request : requests) {
             futures.add(executor.submit(() -> {
                 ready.countDown();
                 start.await();
                 try {
-                    workOrderService.reserve(equipment.getId(), request(), "it-user");
+                    workOrderService.reserve(equipmentId, request, "it-user");
                     return "SUCCESS";
                 } catch (CustomException e) {
                     return e.getErrorCode().name();
@@ -105,7 +170,6 @@ public class WorkOrderIntegrationTest {
             }));
         }
 
-        // when
         ready.await();
         start.countDown();
 
@@ -114,16 +178,7 @@ public class WorkOrderIntegrationTest {
             outcomes.add(future.get(30, TimeUnit.SECONDS));
         }
         executor.shutdown();
-
-        // then: 정확히 1건만 성공하고, 나머지는 충돌로 거절되며, 작업지시도 1건만 남음
-        assertThat(outcomes).filteredOn(outcome -> outcome.equals("SUCCESS")).hasSize(1);
-        assertThat(outcomes).filteredOn(outcome -> !outcome.equals("SUCCESS")).hasSize(requestCount - 1)
-                .isSubsetOf(ErrorCode.EQUIPMENT_IN_USE.name(),
-                        ErrorCode.LOCK_ACQUISITION_FAILED.name());
-        assertThat(workOrderRepository.count()).isEqualTo(1);
-
-        assertThat(equipmentRepository.findById(equipment.getId()).orElseThrow().getStatus())
-                .isEqualTo(EquipmentStatus.RUNNING);
+        return outcomes;
     }
 
     @Test
