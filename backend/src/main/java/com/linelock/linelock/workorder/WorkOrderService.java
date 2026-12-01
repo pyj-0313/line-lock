@@ -71,8 +71,9 @@ public class WorkOrderService {
         boolean isLocked = false;
         try {
             // waitTime=5초: 이미 락을 쥔 다른 요청이 있으면 이만큼 대기해봄
-            // leaseTime=3초: 락을 쥔 서버가 도중에 죽어도 이 시간이 지나면 자동으로 락이 풀림 (영구 잠김 방지)
-            isLocked = lock.tryLock(5, 3, TimeUnit.SECONDS);
+            // 유지 시간(leaseTime)은 지정하지 않음: Redisson이 처리하는 동안 락을 자동으로 연장하고(watchdog),
+            // 서버가 죽으면 연장이 끊겨 잠시 뒤(기본 30초) 자동으로 풀림
+            isLocked = lock.tryLock(5, TimeUnit.SECONDS);
             if (!isLocked) {
                 // 5초를 기다려도 락을 못 얻음 = 같은 설비를 다른 요청이 계속 처리 중 -> 409로 응답
                 throw new CustomException(ErrorCode.LOCK_ACQUISITION_FAILED);
@@ -81,7 +82,7 @@ public class WorkOrderService {
             // 메서드에 @Transactional을 붙이면 커밋이 락 해제보다 늦어져서, 다음 요청이 아직 커밋 안 된 예약을 못 보고 통과함
             // execute()는 커밋까지 마치고 돌아오므로, finally의 unlock()은 항상 커밋 뒤에 실행됨
             return transactionTemplate.execute(status -> {
-                Equipment equipment = equipmentRepository.findById(equipmentId)
+                Equipment equipment = equipmentRepository.findForReservationById(equipmentId)
                         .orElseThrow(() -> new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND));
                 reservationPolicy.validate(equipment, workOrder.getStartTime(), workOrder.getEndTime());
                 if (workOrderRepository.existsOverlap(equipmentId, WorkOrderStatus.CONFIRMED,
@@ -100,7 +101,7 @@ public class WorkOrderService {
             Thread.currentThread().interrupt();
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
         } finally {
-            if (isLocked) {
+            if (isLocked && lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
         }

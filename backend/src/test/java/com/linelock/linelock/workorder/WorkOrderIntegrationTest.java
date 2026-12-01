@@ -196,9 +196,12 @@ public class WorkOrderIntegrationTest {
         Equipment found = equipmentRepository.findById(equipment.getId()).orElseThrow();
         assertThat(found.getStatus()).isEqualTo(EquipmentStatus.IDLE);
         assertThat(workOrderRepository.count()).isZero();
+
+        // 방어선으로 올린 설비 버전도 함께 되돌아가야 함
+        assertThat(found.getVersion()).isEqualTo(equipment.getVersion());
     }
 
-    // 기존 에약 10:00~12:00에 대해 새 시간대가 겹치는지 확인 (마지막 줄은 앞쪽이 맞닿는 경우)
+    // 기존 예약 10:00~12:00에 대해 새 시간대가 겹치는지 확인 (마지막 줄은 앞쪽이 맞닿는 경우)
     @ParameterizedTest(name = "{0}~{1} 겹침={2}")
     @CsvSource({
             "08:00, 09:00, false",
