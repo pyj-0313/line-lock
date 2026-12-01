@@ -451,6 +451,10 @@ textarea[aria-invalid="true"] {
     display: none;
 }
 
+#reservation-back {
+    margin-bottom: var(--space-2);
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {

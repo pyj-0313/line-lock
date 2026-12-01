@@ -12,6 +12,10 @@ const cancelButton = document.querySelector('#reservation-cancel');
 const listLink = document.querySelector('.sidebar-link');
 const message = document.querySelector('#reservation-message');
 const notice = document.querySelector('#equipment-notice');
+const backButton = document.querySelector('#reservation-back');
+
+//설비 상태가 바뀌어서 실패한 경우의 에러 코드 (목록을 다시 확인해야 함)
+const CONFLICT_CODES = ['EQUIPMENT_IN_USE', 'LOCK_ACQUISITION_FAILED', 'CONCURRENT_UPDATE_CONFLICT'];
 
 // 지금 예약 화면에서 고른 설비
 let selectedEquipment = null;
@@ -30,6 +34,7 @@ function openReservation(equipment) {
     clearFieldErrors();
     updateCount();
     showMessage('');
+    backButton.hidden = true;
     notice.hidden = true;
     selectedEquipment = equipment;
     equipmentNumber.textContent = equipment.equipmentNumber;
@@ -55,6 +60,7 @@ listLink.addEventListener('click', closeReservation);
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
     showMessage('');
+    backButton.hidden = true;
     clearFieldErrors();
 
     const body = Object.fromEntries(new FormData(form));
@@ -83,7 +89,13 @@ form.addEventListener('submit', async (event) => {
             return;
         }
         showMessage(error.message);
+        backButton.hidden = !CONFLICT_CODES.includes(error.code);
     } finally {
         submitButton.disabled = false;
     }
+});
+
+backButton.addEventListener('click', () => {
+    closeReservation();
+    loadEquipments();
 });
