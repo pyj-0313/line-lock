@@ -232,7 +232,7 @@ public class WorkOrderIntegrationTest {
 
     @Test
     void 다른_설비나_확정이_아닌_예약은_겹침이_아니다() {
-        // given: 같은 시간대지만 (1) 다른 설비의 확정 예약, (2) 같은 설비의 완료된 에약
+        // given: 같은 시간대지만 (1) 다른 설비의 확정 예약, (2) 같은 설비의 완료된 예약
         Equipment target = saveIdleEquipment();
         Equipment other = new Equipment();
         other.setEquipmentNumber("EQ-IT-002");
