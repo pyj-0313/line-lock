@@ -18,6 +18,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,9 +47,11 @@ import com.linelock.linelock.user.User;
 import com.linelock.linelock.user.UserRepository;
 import com.linelock.linelock.user.UserRole;
 
+import jakarta.persistence.EntityManagerFactory;
+
 // 예약의 저장과 동시성을 실제 MySQL/Redis로 확인하는 통합 테스트
 // 개발 DB를 건드리지 않도록 일회용 컨테이너를 띄워서 씀 (Docker가 실행 중이어야 함)
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Testcontainers
 public class WorkOrderIntegrationTest {
 
@@ -83,6 +87,9 @@ public class WorkOrderIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     // 진짜 Repository를 감싼 스파이: 평소에는 진짜로 동작하고, 원하는 메서드만 실패하게 만들 수 있음
 
@@ -241,6 +248,91 @@ public class WorkOrderIntegrationTest {
 
         // then
         assertThat(overlap).isFalse();
+    }
+
+    @Test
+    void 하루_예약현황은_그_날에_걸친_확정_예약만_시작순으로() {
+        // given: 12/02 기준. 저장 순서를 일부러 섞음
+        Equipment equipment = saveIdleEquipment();
+        User user = saveUser("it-user");
+        saveReservation(equipment, user, dt(2, 23), dt(3, 1),
+                WorkOrderStatus.CONFIRMED); // 다음 날로 넘어감: 포함
+        saveReservation(equipment, user, dt(1, 22), dt(2, 0),
+                WorkOrderStatus.CONFIRMED); // 자정에 끝남: 제외
+        saveReservation(equipment, user, dt(2, 10), dt(2, 11),
+                WorkOrderStatus.CONFIRMED); // 포함
+        saveReservation(equipment, user, dt(3, 0), dt(3, 2),
+                WorkOrderStatus.CONFIRMED); // 다음 날 자정 시작: 제외
+        saveReservation(equipment, user, dt(1, 22), dt(2, 2),
+                WorkOrderStatus.CONFIRMED); // 전날부터 이어짐: 포함
+        saveReservation(equipment, user, dt(2, 12), dt(2, 13),
+                WorkOrderStatus.COMPLETED); // 확정 아님: 제외
+
+        // when
+        List<WorkOrder> found = workOrderService.findDailyReservations(equipment.getId(), LocalDate.of(2026, 12, 2));
+
+        // then
+        assertThat(found).extracting(WorkOrder::getStartTime)
+                .containsExactly(dt(1, 22), dt(2, 10), dt(2, 23));
+    }
+
+    @Test
+    void 날짜가_없으면_오늘의_예약현황() {
+        //given: 시계는 2026-12-01로 고정
+        Equipment equipment = saveIdleEquipment();
+        User user = saveUser("it-user");
+        saveReservation(equipment, user, dt(1, 9), dt(1, 10),
+                WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, user, dt(2, 9), dt(2, 10),
+                WorkOrderStatus.CONFIRMED);
+
+        // when
+        List<WorkOrder> found = workOrderService.findDailyReservations(equipment.getId(), null);
+
+        // then
+
+        assertThat(found).extracting(WorkOrder::getStartTime).containsExactly(dt(1, 9));
+    }
+
+    @Test
+    void 예약이_늘어도_예약현황_조회_쿼리_수는_같다() {
+        // given: 12/03에는 1건, 12/04에는 5건. 예약자는 모두 다른 사람
+        // (같은 사람이면 한 번 읽은 것을 재사용해서 N+1이 숨음)
+        Equipment equipment = saveIdleEquipment();
+        saveReservation(equipment, saveUser("it-user-0"), dt(3, 9), dt(3, 10), WorkOrderStatus.CONFIRMED);
+        for (int i = 1; i <= 5; i++) {
+            saveReservation(equipment, saveUser("it-user-" + i), dt(4, 8 + i), dt(4, 9 + i),
+                    WorkOrderStatus.CONFIRMED);
+        }
+
+        // when & then
+        long queriesForOne = countQueries(equipment.getId(),
+                LocalDate.of(2026, 12, 3));
+        long queriesForFive = countQueries(equipment.getId(),
+                LocalDate.of(2026, 12, 4));
+        assertThat(queriesForFive).isEqualTo(queriesForOne);
+    }
+
+    private long countQueries(Long equipmentId, LocalDate date) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        workOrderService.findDailyReservations(equipmentId, date);
+        return statistics.getPrepareStatementCount();
+    }
+
+    private LocalDateTime dt(int day, int hour) {
+        return LocalDateTime.of(2026, 12, day, hour, 0);
+    }
+
+    private void saveReservation(Equipment equipment, User requester, LocalDateTime start, LocalDateTime end,
+            WorkOrderStatus status) {
+        WorkOrder workOrder = new WorkOrder();
+        workOrder.setEquipment(equipment);
+        workOrder.setRequester(requester);
+        workOrder.setStartTime(start);
+        workOrder.setEndTime(end);
+        workOrder.setStatus(status);
+        workOrderRepository.save(workOrder);
     }
 
     private LocalDateTime at(LocalTime time) {
