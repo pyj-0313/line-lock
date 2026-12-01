@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -16,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -137,6 +141,61 @@ public class WorkOrderIntegrationTest {
         Equipment found = equipmentRepository.findById(equipment.getId()).orElseThrow();
         assertThat(found.getStatus()).isEqualTo(EquipmentStatus.IDLE);
         assertThat(workOrderRepository.count()).isZero();
+    }
+
+    // 기존 에약 10:00~12:00에 대해 새 시간대가 겹치는지 확인 (마지막 줄은 앞쪽이 맞닿는 경우)
+    @ParameterizedTest(name = "{0}~{1} 겹침={2}")
+    @CsvSource({
+            "08:00, 09:00, false",
+            "09:00, 11:00, true",
+            "10:30, 11:30, true",
+            "09:00, 13:00, true",
+            "12:00, 14:00, false",
+            "08:00, 10:00, false"
+    })
+    void 겹치는_시간대만_찾아낸다(LocalTime start, LocalTime end, boolean expected) {
+        // givne
+        Equipment equipment = saveIdleEquipment();
+        saveWorkOrderFromTenToNoon(equipment, WorkOrderStatus.CONFIRMED);
+
+        boolean overlap = workOrderRepository.existsOverlap(equipment.getId(),
+                WorkOrderStatus.CONFIRMED, at(start), at(end));
+
+        // then
+        assertThat(overlap).isEqualTo(expected);
+    }
+
+    @Test
+    void 다른_설비나_확정이_아닌_예약은_겹침이_아니다() {
+        // given: 같은 시간대지만 (1) 다른 설비의 확정 예약, (2) 같은 설비의 완료된 에약
+        Equipment target = saveIdleEquipment();
+        Equipment other = new Equipment();
+        other.setEquipmentNumber("EQ-IT-002");
+        other.setStatus(EquipmentStatus.IDLE);
+        other = equipmentRepository.save(other);
+        saveWorkOrderFromTenToNoon(other, WorkOrderStatus.CONFIRMED);
+        saveWorkOrderFromTenToNoon(target, WorkOrderStatus.COMPLETED);
+
+        // when
+        boolean overlap = workOrderRepository.existsOverlap(target.getId(),
+                WorkOrderStatus.CONFIRMED,
+                at(LocalTime.of(10, 0)), at(LocalTime.of(12, 0)));
+
+        // then
+        assertThat(overlap).isFalse();
+    }
+
+    private LocalDateTime at(LocalTime time) {
+        return LocalDate.of(2026, 12, 1).atTime(time);
+    }
+
+    private void saveWorkOrderFromTenToNoon(Equipment equipment, WorkOrderStatus status) {
+        WorkOrder workOrder = new WorkOrder();
+        workOrder.setEquipment(equipment);
+        workOrder.setStatus(status);
+        workOrder.setStartTime(at(LocalTime.of(10, 0)));
+        workOrder.setEndTime(at(LocalTime.of(12, 0)));
+        workOrderRepository.save(workOrder);
     }
 
     private Equipment saveIdleEquipment() {
