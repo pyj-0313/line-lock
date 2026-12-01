@@ -20,6 +20,12 @@ public enum ErrorCode {
     WORK_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 작업지시입니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."),
     EQUIPMENT_IN_USE(HttpStatus.CONFLICT, "이미 사용 중인 설비입니다."),
+    // 시간대 예약의 거절 사유. 프론트가 "시간을 바꾸면 되는 상황"과 "다시 시도하면 되는 상황"을 코드로 구분함
+    // 요청 형식은 맞지만 규칙에 어긋난 것(과거, 너무 긴 예약)은 400, 현재 데이터/설비 상태와 부딪힌 것은 409
+    RESERVATION_TIME_CONFLICT(HttpStatus.CONFLICT, "선택한 시간에 이미 예약이 있습니다."),
+    RESERVATION_IN_PAST(HttpStatus.BAD_REQUEST, "지난 시간은 예약할 수 없습니다."),
+    RESERVATION_TOO_LONG(HttpStatus.BAD_REQUEST, "한 번에 예약할 수 있는 최대 시간을 넘었습니다."),
+    EQUIPMENT_UNDER_MAINTENANCE(HttpStatus.CONFLICT, "점검 중인 설비는 예약할 수 없습니다."),
     // 락을 못 얻었다는 건 "같은 설비를 다른 요청이 지금 처리 중"이라는 뜻이라, 서버 장애(503)가 아니라 자원 충돌(409)로 봄
     LOCK_ACQUISITION_FAILED(HttpStatus.CONFLICT, "다른 요청이 처리 중입니다. 잠시 후 다시 시도해주세요."),
     // 낙관적 락(@Version) 충돌: 같은 행을 동시에 수정하다 먼저 저장한 쪽에 밀린 경우. 다시 시도하면 대부분 풀리는 일시적 충돌

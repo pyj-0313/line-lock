@@ -45,14 +45,14 @@ public class ConcurrencyDemoProfileTest {
     }
 
     @Test
-    void demo_프로필을_켜면_데모_빈_7개가_모두_등록된다() {
+    void demo_프로필을_켜면_데모_빈_8개가_모두_등록된다() {
         // when: demo 프로필을 켠 환경에서 스캔
         Set<BeanDefinition> candidates = scanDemoPackage("demo");
 
-        // then: 컨트롤러 2개 + 서비스 5개 = 7개
+        // then: 컨트롤러 2개 + 서비스 6개 = 8개
         // 이 테스트가 없으면 위 테스트는 "패키지 이름이 틀려서 아무것도 못 찾아도 통과"하는 빈 검사가 될 수 있음
         // (데모 클래스를 일부러 추가하거나 지웠다면 이 숫자도 같이 고쳐야 함)
-        assertThat(candidates).hasSize(7);
+        assertThat(candidates).hasSize(8);
     }
 
 }
