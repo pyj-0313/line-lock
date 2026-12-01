@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.linelock.linelock.equipment.Equipment;
 import com.linelock.linelock.equipment.EquipmentRepository;
@@ -25,6 +26,7 @@ public class WorkOrderService {
     private final EquipmentRepository equipmentRepository; // EquipmentRepository를 주입받음
     private final UserRepository userRepository; // UserRepository를 주입받음
     private final RedissonClient redissonClient; // Redis 분산락(RLock)을 얻기 위한 클라이언트
+    private final TransactionTemplate transactionTemplate; // 코드의 원하는 구간만 트랜잭션으로 묶는 도구
 
     // WorkOrder를 id로 조회. 없으면 WORK_ORDER_NOT_FOUND(404). 접근 권한은 검사하지 않는 순수 조회라서,
     // 사용자에게 보여줄 조회는 아래 findById(id, loginId)를 써야 함
@@ -77,20 +79,26 @@ public class WorkOrderService {
             }
             // 락을 획득한 시점부터는 이 equipmentId에 대해 전 세계에서 나 하나만 실행 중이라고 보장됨
             // -> 비관적/낙관적 락 때와 달리 DB 자체의 잠금이나 버전 체크에 기댈 필요가 없어짐
-            Equipment equipment = equipmentRepository.findById(equipmentId)
-                    .orElseThrow(() -> new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND));
-            if (equipment.getStatus() == EquipmentStatus.IDLE) {
-                equipment.setStatus(EquipmentStatus.RUNNING);
-                equipmentRepository.saveAndFlush(equipment);
+            // 설비 상태 변경과 작업지시 저장을 하나의 트랜잭션으로 묶음 -> 중간에 실패하면 둘 다 취소됨
+            // 순서가 중요: 락 획득 -> 트랜잭션 시작 -> 저장 -> 커밋 -> 락 해제
+            // 메서드에 @Transactional을 붙이면 커밋이 락 해제보다 늦어져서, 그 틈에 다른 요청이 옛 상태(IDLE)를 읽을 수 있음
+            // execute()는 커밋까지 마치고 돌아오므로, finally의 unlock()은 항상 커밋 뒤에 실행됨
+            return transactionTemplate.execute(status -> {
+                Equipment equipment = equipmentRepository.findById(equipmentId)
+                        .orElseThrow(() -> new CustomException(ErrorCode.EQUIPMENT_NOT_FOUND));
+                if (equipment.getStatus() == EquipmentStatus.IDLE) {
+                    equipment.setStatus(EquipmentStatus.RUNNING);
+                    equipmentRepository.saveAndFlush(equipment);
 
-                workOrder.setEquipment(equipment);
-                workOrder.setRequester(userRepository.getReferenceById(workOrder.getRequester().getId()));
-                workOrder.setStatus(WorkOrderStatus.CONFIRMED);
-                return workOrderRepository.save(workOrder);
-            }
+                    workOrder.setEquipment(equipment);
+                    workOrder.setRequester(userRepository.getReferenceById(workOrder.getRequester().getId()));
+                    workOrder.setStatus(WorkOrderStatus.CONFIRMED);
+                    return workOrderRepository.save(workOrder);
+                }
 
-            // 락을 얻고 확인해보니 이미 RUNNING -> 앞선 요청이 먼저 예약을 끝낸 것. 설비 현재 상태와 충돌이라 409로 응답
-            throw new CustomException(ErrorCode.EQUIPMENT_IN_USE);
+                // 락을 얻고 확인해보니 이미 RUNNING -> 앞선 요청이 먼저 예약을 끝낸 것. 설비 현재 상태와 충돌이라 409로 응답
+                throw new CustomException(ErrorCode.EQUIPMENT_IN_USE);
+            });
         } catch (InterruptedException e) {
             // 락 대기 중 스레드가 멈추라는 신호를 받은 경우. 신호를 다시 표시해두고(interrupt),
             // 사용자 잘못이 아닌 서버 사정이라 500으로 응답
