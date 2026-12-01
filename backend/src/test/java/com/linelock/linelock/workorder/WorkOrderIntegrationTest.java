@@ -6,6 +6,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +30,8 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.linelock.linelock.equipment.Equipment;
 import com.linelock.linelock.equipment.EquipmentRepository;
 import com.linelock.linelock.equipment.EquipmentStatus;
+import com.linelock.linelock.global.exception.CustomException;
+import com.linelock.linelock.global.exception.ErrorCode;
 import com.linelock.linelock.user.User;
 import com.linelock.linelock.user.UserRepository;
 import com.linelock.linelock.user.UserRole;
@@ -66,6 +75,51 @@ public class WorkOrderIntegrationTest {
         workOrderRepository.deleteAll();
         equipmentRepository.deleteAll();
         userRepository.deleteAll();
+    }
+
+    @Test
+    void 동시에_예약해도_한_건만_성공한다() throws Exception {
+        // given: 대기 중인 설비 하나에 10개의 요청이 몰리는 상황
+        Equipment equipment = saveIdleEquipment();
+        saveUser("it-user");
+        int requestCount = 10;
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+        CountDownLatch ready = new CountDownLatch(requestCount); // 모든 스레드가 준비됐는지 세는 문
+        CountDownLatch start = new CountDownLatch(1); // 한 번 열면 모두 동시에 출발하는 문
+        List<Future<String>> futures = new ArrayList<>();
+
+        for (int i = 0; i < requestCount; i++) {
+            futures.add(executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                try {
+                    workOrderService.reserve(equipment.getId(), request(), "it-user");
+                    return "SUCCESS";
+                } catch (CustomException e) {
+                    return e.getErrorCode().name();
+                }
+            }));
+        }
+
+        // when
+        ready.await();
+        start.countDown();
+
+        List<String> outcomes = new ArrayList<>();
+        for (Future<String> future : futures) {
+            outcomes.add(future.get(30, TimeUnit.SECONDS));
+        }
+        executor.shutdown();
+
+        // then: 정확히 1건만 성공하고, 나머지는 충돌로 거절되며, 작업지시도 1건만 남음
+        assertThat(outcomes).filteredOn(outcome -> outcome.equals("SUCCESS")).hasSize(1);
+        assertThat(outcomes).filteredOn(outcome -> !outcome.equals("SUCCESS")).hasSize(requestCount - 1)
+                .isSubsetOf(ErrorCode.EQUIPMENT_IN_USE.name(),
+                        ErrorCode.LOCK_ACQUISITION_FAILED.name());
+        assertThat(workOrderRepository.count()).isEqualTo(1);
+
+        assertThat(equipmentRepository.findById(equipment.getId()).orElseThrow().getStatus())
+                .isEqualTo(EquipmentStatus.RUNNING);
     }
 
     @Test
