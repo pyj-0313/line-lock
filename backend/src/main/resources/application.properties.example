@@ -16,3 +16,6 @@ jwt.secret=change-me-to-a-random-string-of-32-chars-or-more
 # CORS 허용 출처(프론트엔드 주소). 브라우저는 화면의 출처와 API의 출처가 다르면 요청을 막고, 여기 적힌 출처만 통과시킴
 # 여러 개면 쉼표로 구분 (예: http://localhost:5500,http://localhost:3000). 환경마다 다르므로 코드에 박지 않고 설정으로 뺌
 cors.allowed-origins=http://localhost:5500
+
+# Redis 접속 주소 (Redisson 분산락이 사용). 환경(로컬/테스트/운영)마다 달라서 설정으로 뺌
+redis.address=redis://127.0.0.1:6379
