@@ -14,8 +14,10 @@ const message = document.querySelector('#reservation-message');
 const notice = document.querySelector('#equipment-notice');
 const backButton = document.querySelector('#reservation-back');
 
-//설비 상태가 바뀌어서 실패한 경우의 에러 코드 (목록을 다시 확인해야 함)
-const CONFLICT_CODES = ['EQUIPMENT_IN_USE', 'LOCK_ACQUISITION_FAILED', 'CONCURRENT_UPDATE_CONFLICT'];
+// 설비의 상태 때문에 이 시간에는 예약할 수 없는 경우의 에러 코드 (설비 목록으로 돌아가 상태를 다시 확인해야 함)
+// 시간 겹침(RESERVATION_TIME_CONFLICT)은 같은 화면에서 현황을 새로 보고 다른 시간을 고르면 되므로 포함하지 않음
+// 락 대기 실패와 동시 수정 충돌은 같은 입력으로 다시 시도하면 되므로 포함하지 않음
+const BACK_TO_LIST_CODES = ['EQUIPMENT_IN_USE', 'EQUIPMENT_UNDER_MAINTENANCE'];
 
 // 지금 예약 화면에서 고른 설비
 let selectedEquipment = null;
@@ -89,7 +91,7 @@ form.addEventListener('submit', async (event) => {
             return;
         }
         showMessage(error.message);
-        backButton.hidden = !CONFLICT_CODES.includes(error.code);
+        backButton.hidden = !BACK_TO_LIST_CODES.includes(error.code);
     } finally {
         submitButton.disabled = false;
     }

@@ -35,8 +35,8 @@ function createCard(equipment) {
     status.textContent = STATUS_LABELS[equipment.status] ?? equipment.status;
 
     card.append(number, status);
-    // 대기 중인 설비만 예약할 수 있음
-    if (equipment.status === 'IDLE') {
+    // 점검 중인 설비만 예약할 수 없음 (가동 중이어도 나중 시간은 예약할 수 있어서, 서버가 시간까지 보고 판단함)
+    if (equipment.status !== 'MAINTENANCE') {
         const reserveButton = document.createElement('button');
         reserveButton.type = 'button';
         reserveButton.className = 'reserve-button';
