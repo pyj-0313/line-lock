@@ -1,6 +1,7 @@
 import { request } from "./api.js";
 import { loadEquipments } from "./equipments.js";
 import { clearFieldErrors, showFieldErrors } from "./forms.js";
+import { openSlots, closeSlots } from "./slots.js";
 
 const equipmentPage = document.querySelector('#equipment-page');
 const reservationPage = document.querySelector('#reservation-page');
@@ -39,6 +40,7 @@ function openReservation(equipment) {
     backButton.hidden = true;
     notice.hidden = true;
     selectedEquipment = equipment;
+    openSlots(equipment.id);
     equipmentNumber.textContent = equipment.equipmentNumber;
 
     equipmentPage.hidden = true;
@@ -50,6 +52,7 @@ export function closeReservation() {
     reservationPage.hidden = true;
     equipmentPage.hidden = false;
     notice.hidden = true;
+    closeSlots();
 }
 
 // 카드의 예약 버튼이 보내는 신호를 받음

@@ -86,7 +86,7 @@
                     <button type="button" id="refresh-button" class="button-secondary">새로고침</button>
                 </div>
                 <!-- 예약 성공 안내 -->
-                 <p id="equipment-notice" class="notice" role="status" hidden></p>
+                <p id="equipment-notice" class="notice" role="status" hidden></p>
 
                 <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
                 <div id="equipment-state" class="list-state" hidden>
@@ -104,8 +104,19 @@
                 </div>
 
                 <!-- 입력칸과 상관없는 오류 안내 -->
-                 <p id="reservation-message" class="form-message" role="alert"></p>
-                 <button type="button" id="reservation-back" class="button-secondary" hidden>목록 새로고침</button>
+                <p id="reservation-message" class="form-message" role="alert"></p>
+                <button type="button" id="reservation-back" class="button-secondary" hidden>목록 새로고침</button>
+                <!-- 이 설비의 날짜별 예약 현황 -->
+                <section class="slots" aria-labelledby="slots-title">
+                    <div class="slots-header">
+                        <h3 id="slots-title">예약 현황</h3>
+                        <input id="slots-date" type="date" aria-label="예약 현황 날짜">
+                    </div>
+                    <p id="slots-state" class="slots-state" role="status" hidden>
+                    </p>
+                    <button type="button" id="slots-retry" class="button-secondary" hidden>다시 시도</button>
+                    <ul id="slots-list" class="slots-list"></ul>
+                </section>
                 <form id="reservation-form" class="reservation-form">
                     <p class="reservation-target">
                         <span>설비 번호</span>
