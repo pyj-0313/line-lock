@@ -3,6 +3,8 @@ package com.linelock.linelock.workorder;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,4 +42,19 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             @Param("status") WorkOrderStatus status,
             @Param("rangeStart") LocalDateTime rangeStart,
             @Param("rangeEnd") LocalDateTime rangeEnd);
+
+    // 로그인 아이디로 본인의 작업지시를 페이지 단위로 조회 (시작 시간 최신순, 같으면 번호가 큰 것부터)
+    // JOIN FETCH: 설비를 한 번의 쿼리로 함께 가져옴. 없으면 항목마다 설비를 따로 조회함(N+1)
+    // countQuery를 따로 쓴 이유: 전체 개수를 세는 쿼리에는 JOIN FETCH를 쓸 수 없고, 개수에는 설비 정보가 필요 없음
+    // 정렬을 쿼리에 고정한 이유: 정렬 기준이 요청 값에 따라 바뀌지 않게 하려는 것 (Pageable에는 page/size만 담음)
+    @Query(value = """
+            SELECT w FROM WorkOrder w
+            JOIN FETCH w.equipment
+            WHERE w.requester.loginId = :loginId
+            ORDER BY w.startTime DESC, w.id DESC
+            """, countQuery = """
+            SELECT COUNT(w) FROM WorkOrder w
+            WHERE w.requester.loginId = :loginId
+            """)
+    Page<WorkOrder> findByRequesterLoginId(@Param("loginId") String loginId, Pageable pageable);
 }
