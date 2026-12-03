@@ -15,6 +15,8 @@ const message = document.querySelector('#reservation-message');
 const notice = document.querySelector('#equipment-notice');
 const backButton = document.querySelector('#reservation-back');
 const startTimeInput = document.querySelector('#start-time');
+const startNowButton = document.querySelector('#start-now');
+const endTimeInput = document.querySelector('#end-time');
 
 // 설비의 상태 때문에 이 시간에는 예약할 수 없는 경우의 에러 코드 (설비 목록으로 돌아가 상태를 다시 확인해야 함)
 // 시간 겹침(RESERVATION_TIME_CONFLICT)은 같은 화면에서 현황을 새로 보고 다른 시간을 고르면 되므로 포함하지 않음
@@ -115,4 +117,17 @@ startTimeInput.addEventListener('change', () => {
     if (startTimeInput.value) {
         showDate(startTimeInput.value.slice(0, 10));
     }
-})
+});
+
+// datetime-local 입력칸이 받는 형식("2026-12-05T10:00")으로 브라우저의 현재 시각을 바꿈
+function toInputValue(date) {
+    const pad = (number) => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+startNowButton.addEventListener('click', () => {
+    startTimeInput.value = toInputValue(new Date());
+    // 값을 코드로 바꾸면 change 이벤트가 저절로 생기지 않아서 직접 알림 -> 예약 현황이 오늘로 맞춰짐
+    startTimeInput.dispatchEvent(new Event('change'));
+    endTimeInput.focus();
+});

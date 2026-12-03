@@ -512,6 +512,10 @@ textarea[aria-invalid="true"] {
     border-radius: 999px;
 }
 
+.start-now {
+    align-self: flex-start;
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {
