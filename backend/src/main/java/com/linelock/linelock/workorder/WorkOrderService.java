@@ -10,6 +10,9 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+
 
 import com.linelock.linelock.equipment.Equipment;
 import com.linelock.linelock.equipment.EquipmentRepository;
@@ -145,6 +148,22 @@ public class WorkOrderService {
         // 하루 = 그 날 00:00부터 다음 날 00:00까지
         return workOrderRepository.findOverlapping(equipmentId, WorkOrderStatus.CONFIRMED, dayStart,
                 dayStart.plusDays(1));
+    }
+
+    // 한 번에 내려줄 수 있는 최대 개수. 이보다 큰 size를 요청하면 이 값으로 줄여서 처리함
+    private static final int MAX_PAGE_SIZE = 50;
+
+    // 로그인한 사용자 본인의 작업지시를 최근 시작 순으로 페이지 단위 조회
+    // 조회 대상은 URL이나 본문이 아니라 토큰에서 꺼낸 loginId라서 남의 것을 요청할 방법이 없음
+    // page/size는 컨트롤러가 Pageable 통째로 받지 않고 숫자로만 받아 여기서 직접 만듦: Pageable을 그대로 받으면
+    // 클라이언트가 sort 값을 보내 정렬 기준을 바꾸거나 없는 필드를 넣어 500을 낼 수 있고, 정렬은 쿼리에 고정해 둠
+    // 잘못된 값(음수 page, 1 미만 size)는 400, 너무 큰 size는 오류가 아니라 상한으로 줄임
+    public Page<WorkOrder> findMine(String loginId, int page, int size) {
+        if (page < 0 || size < 1) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+        int limitedSize = Math.min(size, MAX_PAGE_SIZE);
+        return workOrderRepository.findByRequesterLoginId(loginId, PageRequest.of(page, limitedSize));
     }
 
 }
