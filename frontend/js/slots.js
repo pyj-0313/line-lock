@@ -85,6 +85,15 @@ export function openSlots(equipmentId) {
     loadSlots();
 }
 
+// 시작 시간의 날짜를 바꾸면 현황도 그 날짜로 맞춤 (이미 같은 날짜이면 다시 불러오지 않음)
+export function showDate(date) {
+    if (dateInput.value === date) {
+        return;
+    }
+    dateInput.value = date;
+    loadSlots();
+}
+
 // 화면을 닫을 때: 아직 오지 않은 응답이 나중에 화면을 바꾸지 않게 무효화
 export function closeSlots() {
     requestSeq++;
