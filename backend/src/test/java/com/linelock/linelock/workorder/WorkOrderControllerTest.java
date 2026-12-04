@@ -2,6 +2,7 @@ package com.linelock.linelock.workorder;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,11 +15,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -281,4 +285,73 @@ public class WorkOrderControllerTest {
                                                                 "종료 시간을 입력해주세요.")));
                 verify(workOrderService, never()).reserve(anyLong(), any(ReserveRequest.class), anyString());
         }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 내_작업지시_목록은_페이지_정보와_필요한_값만_내려온다() throws Exception {
+                //given: 한 페이지에 2건, 전체는 45건인 상황 (20개씩이면 3페이지)
+                when(workOrderService.findMine("demotest", 0, 20)).thenReturn(
+                                new PageImpl<>(List.of(myWorkOrder(2L, "EQ-001"), myWorkOrder(1L, "EQ-022")),
+                                                PageRequest.of(0, 20), 45));
+
+                //when & then: /mine이 /{id}에 가로채이지 않고 목록으로 응답돼야 함
+                mockMvc.perform(get("/api/workorders/mine"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content.length()").value(2))
+                                .andExpect(jsonPath("$.content[0].equipmentNumber").value("EQ-001"))
+                                .andExpect(jsonPath("$.page").value(0))
+                                .andExpect(jsonPath("$.size").value(20))
+                                .andExpect(jsonPath("$.totalElements").value(45))
+                                .andExpect(jsonPath("$.totalPages").value(3))
+                                //항목 필드가 정확히 7개: 새 필드가 실수로 추가되면 실패함
+                                .andExpect(jsonPath("$.content[0].length()").value(7))
+                                .andExpect(jsonPath("$.content[0].requester").doesNotExist())
+                                .andExpect(jsonPath("$.content[0].password").doesNotExist());
+        }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 내_작업지시는_파라미터가_없으면_기본값을_쓰고_있으면_그대로_넘긴다() throws Exception {
+                when(workOrderService.findMine(anyString(), anyInt(), anyInt()))
+                                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+                mockMvc.perform(get("/api/workorders/mine")).andExpect(status().isOk());
+                mockMvc.perform(get("/api/workorders/mine?page=2&size=5")).andExpect(status().isOk());
+
+                verify(workOrderService).findMine("demotest", 0, 20);
+                verify(workOrderService).findMine("demotest", 2, 5);
+        }
+
+        @Test
+        @WithMockUser
+        void 내_작업지시의_page가_숫자가_아니면_400() throws Exception {
+                mockMvc.perform(get("/api/workorders/mine?page=abc"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+                verify(workOrderService, never()).findMine(anyString(), anyInt(), anyInt());
+        }
+
+        @Test
+        void 내_작업지시는_로그인하지_않으면_401() throws Exception {
+                mockMvc.perform(get("/api/workorders/mine"))
+                                .andExpect(status().isUnauthorized())
+                                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                verify(workOrderService, never()).findMine(anyString(), anyInt(), anyInt());
+        }
+
+        private WorkOrder myWorkOrder(Long id, String equipmentNumber) {
+                Equipment equipment = new Equipment();
+                equipment.setId(10L);
+                equipment.setEquipmentNumber(equipmentNumber);
+
+                WorkOrder workOrder = new WorkOrder();
+                workOrder.setId(id);
+                workOrder.setEquipment(equipment);
+                workOrder.setDescription("테스트 작업");
+                workOrder.setStartTime(LocalDateTime.of(2026, 12, 2, 10, 0));
+                workOrder.setEndTime(LocalDateTime.of(2026, 12, 2, 11, 0));
+                workOrder.setStatus(WorkOrderStatus.CONFIRMED);
+                return workOrder;
+        }
+
 }

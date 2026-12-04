@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.linelock.linelock.global.response.PageResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +21,19 @@ import lombok.RequiredArgsConstructor;
 public class WorkOrderController {
 
     private final WorkOrderService workOrderService;
+
+    // GET /api/workorders/mine?page=0&size=20 : 로그인한 사용자 본인의 작업지시 목록 (최근 시작 순, 페이지 단위)
+    // 조회 대상은 URL이 아니라 토큰의 로그인 아이디(Principal)라서 남의 것은 요청할 방법이 없음
+    // page는 0부터, size는 기본 20(서비스에서 최대 50으로 제한). 숫자가 아닌 값(page=abc)은 400으로 응답됨
+    // 엔티티 -> DTO 변환은 컨트롤러에서 함 (설비는 쿼리에서 미리 읽어 와서 변환 중에 추가 쿼리가 나가지 않음)
+    @GetMapping("/mine")
+    public PageResponse<MyWorkOrderResponse> getMyWorkOrders(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Principal principal) {
+        return PageResponse.from(
+                workOrderService.findMine(principal.getName(), page, size).map(MyWorkOrderResponse::from));
+    }
 
     // GET /api/workorders/{id} : 특정 WorkOrder 조회
     // 엔티티가 아니라 WorkOrderResponse(DTO)로 응답 -> 연결된 Equipment(version)/User(password)의
