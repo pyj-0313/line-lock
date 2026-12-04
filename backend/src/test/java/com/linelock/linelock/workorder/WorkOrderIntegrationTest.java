@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -30,6 +31,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.domain.Page;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -320,6 +322,129 @@ public class WorkOrderIntegrationTest {
         return statistics.getPrepareStatementCount();
     }
 
+    @Test
+    void 내_작업지시는_내_것만_상태와_관계없이_최근_시작순으로() {
+        // given: 저장 순서를 일부러 섞음. 다른 사람의 작업지시도 하나 있음
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        User other = saveUser("it-other");
+        saveReservation(equipment, me, dt(2, 9), dt(2, 10), WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, me, dt(4, 9), dt(4, 10), WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, me, dt(1, 9), dt(1, 10), WorkOrderStatus.COMPLETED); // 확정이 아니어도 내 이력: 포함
+        saveReservation(equipment, me, dt(3, 9), dt(3, 10), WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, other, dt(5, 9), dt(5, 10), WorkOrderStatus.CONFIRMED); // 남의 것: 제외
+
+        // when
+        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 20);
+
+        // then
+        assertThat(found.getContent()).extracting(WorkOrder::getStartTime)
+                .containsExactly(dt(4, 9), dt(3, 9), dt(2, 9), dt(1, 9));
+        assertThat(found.getTotalElements()).isEqualTo(4);
+    }
+
+    @Test
+    void 시작_시간이_같은_25건을_나눠_읽어도_중복과_누락이_없고_번호_내림차순() {
+        // given: 시작 시간이 모두 같아서 시간만으로는 순서가 정해지지 않음 (번호가 보조 기준)
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        for (int i = 0; i < 25; i++) {
+            saveReservation(equipment, me, dt(2, 9), dt(2, 10), WorkOrderStatus.CONFIRMED);
+        }
+
+        // when: 10개씩 3페이지를 차례로 읽음
+        List<Long> ids = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            workOrderService.findMine("it-me", page, 10).getContent().forEach(w -> ids.add(w.getId()));
+        }
+
+        // then
+        assertThat(ids).hasSize(25).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.reverseOrder());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0, 10, 10", "1, 10, 10", "2, 10, 5", "3, 10, 0" })
+    void 내_작업지시_페이지_경계(int page, int size, int expectedCount) {
+        // given: 25건 -> 10개씩 3페이지(10, 10, 5). 범위를 벗어난 페이지(3)는 오류가 아니라 빈 목록
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        for (int i = 0; i < 25; i++) {
+            LocalDateTime start = dt(1, 0).plusHours(i);
+            saveReservation(equipment, me, start, start.plusHours(1), WorkOrderStatus.CONFIRMED);
+        }
+
+        // when
+        Page<WorkOrder> found = workOrderService.findMine("it-me", page, size);
+
+        // then
+        assertThat(found.getContent()).hasSize(expectedCount);
+        assertThat(found.getTotalElements()).isEqualTo(25);
+        assertThat(found.getTotalPages()).isEqualTo(3);
+    }
+
+    @Test
+    void size가_상한보다_크면_50개로_줄여서_조회한다() {
+        // given: 55건
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        for (int i = 0; i < 55; i++) {
+            LocalDateTime start = dt(1, 0).plusHours(i);
+            saveReservation(equipment, me, start, start.plusHours(1), WorkOrderStatus.CONFIRMED);
+        }
+
+        // when: 1000개를 요청
+        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 1000);
+
+        // then
+        assertThat(found.getSize()).isEqualTo(50);
+        assertThat(found.getContent()).hasSize(50);
+        assertThat(found.getTotalPages()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "-1, 20", "0, 0", "0, -5" })
+    void 잘못된_page나_size는_INVALID_REQUEST(int page, int size) {
+        assertThatThrownBy(() -> workOrderService.findMine("it-me", page, size))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    void 작업지시가_없으면_빈_목록() {
+        saveUser("it-me");
+
+        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 20);
+
+        assertThat(found.getContent()).isEmpty();
+        assertThat(found.getTotalElements()).isZero();
+        assertThat(found.getTotalPages()).isZero();
+    }
+
+    @Test
+    void 항목이_늘어도_내_작업지시_조회_쿼리_수는_같다() {
+        // given: 한 사람은 1건, 다른 사람은 5건. 설비는 모두 다름
+        // (같은 설비면 한 번 읽은 것을 재사용해서 N+1이 숨음)
+        User one = saveUser("it-one");
+        User five = saveUser("it-five");
+        saveReservation(saveEquipment("EQ-Q-0"), one, dt(3, 9), dt(3, 10), WorkOrderStatus.CONFIRMED);
+        for (int i = 1; i <= 5; i++) {
+            saveReservation(saveEquipment("EQ-Q-" + i), five, dt(3, 8 + i), dt(3, 9 + i),
+                    WorkOrderStatus.CONFIRMED);
+        }
+
+        // when & then
+        long queriesForOne = countMineQueries("it-one");
+        long queriesForFive = countMineQueries("it-five");
+        assertThat(queriesForFive).isEqualTo(queriesForOne);
+    }
+
+    private long countMineQueries(String loginId) {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        workOrderService.findMine(loginId, 0, 20).map(MyWorkOrderResponse::from);
+        return statistics.getPrepareStatementCount();
+    }
+
     private LocalDateTime dt(int day, int hour) {
         return LocalDateTime.of(2026, 12, day, hour, 0);
     }
@@ -346,6 +471,13 @@ public class WorkOrderIntegrationTest {
         workOrder.setStartTime(at(LocalTime.of(10, 0)));
         workOrder.setEndTime(at(LocalTime.of(12, 0)));
         workOrderRepository.save(workOrder);
+    }
+
+    private Equipment saveEquipment(String equipmentNumber) {
+        Equipment equipment = new Equipment();
+        equipment.setEquipmentNumber(equipmentNumber);
+        equipment.setStatus(EquipmentStatus.IDLE);
+        return equipmentRepository.save(equipment);
     }
 
     private Equipment saveIdleEquipment() {
