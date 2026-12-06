@@ -2,12 +2,16 @@ package com.linelock.linelock.workorder;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 // WorkOrder 엔티티의 DB 접근 창구, JpaRepository 상속만으로 save/findById/findAll 등 기본 CRUD 확보
 public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
@@ -57,4 +61,10 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
             WHERE w.requester.loginId = :loginId
             """)
     Page<WorkOrder> findByRequesterLoginId(@Param("loginId") String loginId, Pageable pageable);
+
+    // 취소/종료처럼 같은 작업지시의 상태를 바꾸는 요청이 동시에 오면 하나만 적용되어야 해서, 행을 잠그고(SELECT ... FOR UPDATE) 읽음
+    // 잠금은 트랜잭션이 끝날 때(커밋/롤백)까지 유지되어, 뒤에 온 요청은 앞 요청이 끝나길 기다렸다가 "바뀐 상태"를 읽음
+    // 트랜잭션 안에서만 호출해야 함 (밖에서 부르면 예외가 남)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<WorkOrder> findWithLockById(Long id);
 }
