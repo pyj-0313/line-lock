@@ -49,12 +49,21 @@ public class WorkOrderService {
     // ADMIN 여부를 토큰의 role이 아니라 DB의 최신 값으로 확인함: 토큰은 발급 시점의 역할이라 강등된 뒤에도 만료까지 통하지만,
     // DB 값은 즉시 반영됨. 요청자 비교를 위해 호출자의 DB id가 어차피 필요해서 사용자 조회는 추가 비용이 없음
     public WorkOrder findById(Long id, String loginId) {
-        // 토큰은 유효한데 호출자가 DB에 없는 경우(계정 삭제 등)는 404가 아니라 401: 신원을 인정할 수 없다는 뜻
-        User caller = userRepository.findByLoginId(loginId)
-                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        User caller = findCaller(loginId);
         // 없는 작업지시는 권한 검사보다 먼저 404로 응답됨
         WorkOrder workOrder = findById(id);
+        checkOwnerOrAdmin(caller, workOrder);
+        return workOrder;
+    }
 
+    // 토큰은 유효한데 호출자가 DB에 없는 경우(계정 삭제 등)는 404가 아니라 401: 신원을 인정할 수 없다는 뜻
+    private User findCaller(String loginId) {
+        return userRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+    }
+
+    // 요청자 본인이거나 ADMIN만 통과. 조회, 취소, 종료가 같은 규칙을 쓰도록 한 곳에 둠
+    private void checkOwnerOrAdmin(User caller, WorkOrder workOrder) {
         boolean isAdmin = caller.getRole() == UserRole.ADMIN;
         // 요청자는 문자열(loginId)이 아니라 id로 비교. requester가 null일 수 있는 예전 데이터(요청자 없이 저장된 것)는
         // 본인 것이 아니므로 NPE(500)가 나지 않게 null이면 비교하지 않음
@@ -67,7 +76,6 @@ public class WorkOrderService {
         if (!isAdmin && !isOwner) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
-        return workOrder;
     }
 
     // 설비의 "시간대"를 예약하는 메서드. 설비 상태는 바꾸지 않음 (상태는 실제 기계의 상태이고, 예약은 시간표)
