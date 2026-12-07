@@ -182,10 +182,7 @@ public class WorkOrderService {
     // (예약은 Redis 락이 메서드 안에 있어서, 락이 풀린 "뒤에" 커밋되는 틈이 생겨 TransactionTemplate을 썼음)
     @Transactional
     public WorkOrder cancel(Long id, String loginId) {
-        User caller = findCaller(loginId);
-        WorkOrder workOrder = workOrderRepository.findWithLockById(id)
-                .orElseThrow(() -> new CustomException(ErrorCode.WORK_ORDER_NOT_FOUND));
-        checkOwnerOrAdmin(caller, workOrder);
+        WorkOrder workOrder = findLockedForChange(id, loginId);
 
         // 시작 정각부터는 이미 시작한 것으로 봄 (지금이 시작보다 "앞"일 때만 취소 가능)
         boolean beforeStart = LocalDateTime.now(clock).isBefore(workOrder.getStartTime());
@@ -194,6 +191,33 @@ public class WorkOrderService {
         }
         // 저장 호출이 없어도 됨: 트랜잭션 안에서 읽은 엔티티는 바뀐 값이 커밋할 때 자동으로 반영됨
         workOrder.setStatus(WorkOrderStatus.CANCELLED);
+        return workOrder;
+    }
+
+    // 사용 중인 확정 예약을 일찍 끝냄: 종료 시간을 지금으로 줄이고 COMPLETED로 바꿔, 남은 시간대를 다른 사람이 쓸 수 있게 함
+    // 취소와 같은 순서(401 -> 404 -> 403 -> 409)와 같은 이유로 @Transactional + 행 잠금을 씀
+    @Transactional
+    public WorkOrder complete(Long id, String loginId) {
+        WorkOrder workOrder = findLockedForChange(id, loginId);
+
+        // 사용 중 = 시작 <= 지금 < 종료. 시작 전이면 취소할 일이고, 종료 정각부터는 이미 끝난 것으로 봄
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean inUse = !now.isBefore(workOrder.getStartTime()) && now.isBefore(workOrder.getEndTime());
+        if (workOrder.getStatus() != WorkOrderStatus.CONFIRMED || !inUse) {
+            throw new CustomException(ErrorCode.WORK_ORDER_NOT_COMPLETABLE);
+        }
+        workOrder.setEndTime(now);
+        workOrder.setStatus(WorkOrderStatus.COMPLETED);
+        return workOrder;
+    }
+
+    // 취소/종료 공통: 호출자 확인(401) -> 행을 잠그고 조회(404) -> 권한(403)
+    // 잠금은 트랜잭션이 끝날 때까지 유지되므로 반드시 @Transactional 메서드 안에서 불러야 함
+    private WorkOrder findLockedForChange(Long id, String loginId) {
+        User caller = findCaller(loginId);
+        WorkOrder workOrder = workOrderRepository.findWithLockById(id)
+                .orElseThrow(() -> new CustomException(ErrorCode.WORK_ORDER_NOT_FOUND));
+        checkOwnerOrAdmin(caller, workOrder);
         return workOrder;
     }
 
