@@ -65,4 +65,18 @@ public class WorkOrderController {
         return WorkOrderResponse.from(workOrderService.reserve(equipmentId, request, principal.getName()));
     }
 
+    // POST /api/workorders/{id}/cancel : 시작 전의 확정 예약 취소
+    // POST /api/workorders/{id}/complete : 사용 중인 확정 예약을 일찍 종료
+    // 누가 요청했는지는 토큰의 로그인 아이디(Principal)로 정하고, 권한과 상태 검사는 서비스에서 함
+    // 본문은 받지 않음: 바뀔 상태와 종료 시각은 서버가 정함 (클라이언트가 정하면 규칙을 우회할 수 있음)
+    // 응답은 바뀐 작업지시. 화면이 설비 번호까지 다시 그릴 수 있게 목록과 같은 모양 (MyWorkOrderResponse)을 씀
+    @PostMapping("/{id}/cancel")
+    public MyWorkOrderResponse cancel(@PathVariable Long id, Principal principal) {
+        return MyWorkOrderResponse.from(workOrderService.cancel(id, principal.getName()));
+    }
+
+    @PostMapping("/{id}/complete")
+    public MyWorkOrderResponse complete(@PathVariable Long id, Principal principal) {
+        return MyWorkOrderResponse.from(workOrderService.complete(id, principal.getName()));
+    }
 }
