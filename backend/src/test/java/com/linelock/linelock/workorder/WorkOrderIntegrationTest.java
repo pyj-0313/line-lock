@@ -438,6 +438,128 @@ public class WorkOrderIntegrationTest {
         assertThat(queriesForFive).isEqualTo(queriesForOne);
     }
 
+    @Test
+    void 시작_전_예약을_취소하면_그_시간을_다시_예약할_수_있다() {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        saveUser("it-other");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 10), dt(1, 11), WorkOrderStatus.CONFIRMED);
+
+        workOrderService.cancel(saved.getId(), "it-me");
+
+        assertThat(reload(saved).getStatus()).isEqualTo(WorkOrderStatus.CANCELLED);
+        assertThat(workOrderService.findDailyReservations(equipment.getId(), LocalDate.of(2026, 12, 1))).isEmpty();
+        workOrderService.reserve(equipment.getId(), new ReserveRequest("재예약", dt(1, 10), dt(1, 11)), "it-other");
+        assertThat(workOrderRepository.count()).isEqualTo(2); // 취소한 기록은 남아 있음
+    }
+
+    @Test
+    void 사용_중인_예약을_종료하면_종료_시간이_지금이_되고_남은_시간을_예약할_수_있다() {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        saveUser("it-other");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 6), dt(1, 9), WorkOrderStatus.CONFIRMED);
+
+        workOrderService.complete(saved.getId(), "it-me");
+
+        assertThat(reload(saved).getStatus()).isEqualTo(WorkOrderStatus.COMPLETED);
+        assertThat(reload(saved).getEndTime()).isEqualTo(dt(1, 7));
+        workOrderService.reserve(equipment.getId(), new ReserveRequest("이어서", dt(1, 7), dt(1, 9)), "it-other");
+        assertThat(workOrderRepository.count()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "7, 9, CONFIRMED", "6, 9, CONFIRMED", "10, 11, CANCELLED", "10, 11, COMPLETED" })
+    void 취소할_수_없는_예약은_거절되고_바뀌지_않는다(int startHour, int endHour, WorkOrderStatus status) {
+        // 7시 시작은 "지금 = 시작 정각" 경계: 이미 시작한 것으로 봄
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, startHour), dt(1, endHour), status);
+
+        assertThatThrownBy(() -> workOrderService.cancel(saved.getId(), "it-me"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WORK_ORDER_NOT_CANCELLABLE);
+        assertThat(reload(saved).getStatus()).isEqualTo(status);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "8, 9, CONFIRMED", "5, 7, CONFIRMED", "4, 6, CONFIRMED", "6, 9, CANCELLED", "6, 9, COMPLETED" })
+    void 종료할_수_없는_예약은_거절되고_바뀌지_않는다(int startHour, int endHour, WorkOrderStatus status) {
+        // 5~7시는 "지금 = 종료 정각" 경계: 이미 끝난 것으로 봄
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, startHour), dt(1, endHour), status);
+
+        assertThatThrownBy(() -> workOrderService.complete(saved.getId(), "it-me"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WORK_ORDER_NOT_COMPLETABLE);
+        assertThat(reload(saved).getStatus()).isEqualTo(status);
+        assertThat(reload(saved).getEndTime()).isEqualTo(dt(1, endHour));
+    }
+
+    @Test
+    void 시작_정각의_예약은_종료할_수_있다() {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 7), dt(1, 9), WorkOrderStatus.CONFIRMED);
+
+        workOrderService.complete(saved.getId(), "it-me");
+
+        assertThat(reload(saved).getStatus()).isEqualTo(WorkOrderStatus.COMPLETED);
+    }
+
+    @Test
+    void 남의_예약은_취소할_수_없고_ADMIN은_할_수_있다() {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        saveUser("it-other");
+        User admin = saveUser("it-admin");
+        admin.setRole(UserRole.ADMIN);
+        userRepository.save(admin);
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 10), dt(1, 11), WorkOrderStatus.CONFIRMED);
+
+        assertThatThrownBy(() -> workOrderService.cancel(saved.getId(), "it-other"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        assertThat(reload(saved).getStatus()).isEqualTo(WorkOrderStatus.CONFIRMED);
+
+        workOrderService.cancel(saved.getId(), "it-admin");
+        assertThat(reload(saved).getStatus()).isEqualTo(WorkOrderStatus.CANCELLED);
+    }
+
+    @Test
+    void 없는_작업지시를_취소하면_404() {
+        saveUser("it-me");
+
+        assertThatThrownBy(() -> workOrderService.cancel(999999L, "it-me"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WORK_ORDER_NOT_FOUND);
+    }
+
+    @Test
+    void 같은_예약을_동시에_취소하면_한_번만_성공한다() throws Exception {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 10), dt(1, 11), WorkOrderStatus.CONFIRMED);
+
+        List<String> outcomes = runConcurrently(10, () -> workOrderService.cancel(saved.getId(), "it-me"));
+
+        assertThat(outcomes).filteredOn(o -> o.equals("SUCCESS")).hasSize(1);
+        assertThat(outcomes).filteredOn(o -> o.equals(ErrorCode.WORK_ORDER_NOT_CANCELLABLE.name())).hasSize(9);
+    }
+
+    @Test
+    void 같은_예약을_동시에_종료하면_한_번만_성공한다() throws Exception {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        WorkOrder saved = saveReservation(equipment, me, dt(1, 6), dt(1, 9), WorkOrderStatus.CONFIRMED);
+
+        List<String> outcomes = runConcurrently(10, () -> workOrderService.complete(saved.getId(), "it-me"));
+
+        assertThat(outcomes).filteredOn(o -> o.equals("SUCCESS")).hasSize(1);
+        assertThat(outcomes).filteredOn(o -> o.equals(ErrorCode.WORK_ORDER_NOT_COMPLETABLE.name())).hasSize(9);
+    }
+
     private long countMineQueries(String loginId) {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
@@ -445,11 +567,43 @@ public class WorkOrderIntegrationTest {
         return statistics.getPrepareStatementCount();
     }
 
+    private WorkOrder reload(WorkOrder workOrder) {
+        return workOrderRepository.findById(workOrder.getId()).orElseThrow();
+    }
+
+    // 같은 일을 여러 스레드가 동시에 하게 하고 결과("SUCCESS" 또는 에러 코드 이름)를 모음
+    private List<String> runConcurrently(int count, Runnable action) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(count);
+        CountDownLatch ready = new CountDownLatch(count);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> futures = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            futures.add(executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                try {
+                    action.run();
+                    return "SUCCESS";
+                } catch (CustomException e) {
+                    return e.getErrorCode().name();
+                }
+            }));
+        }
+        ready.await();
+        start.countDown();
+        List<String> outcomes = new ArrayList<>();
+        for (Future<String> future : futures) {
+            outcomes.add(future.get(30, TimeUnit.SECONDS));
+        }
+        executor.shutdown();
+        return outcomes;
+    }
+
     private LocalDateTime dt(int day, int hour) {
         return LocalDateTime.of(2026, 12, day, hour, 0);
     }
 
-    private void saveReservation(Equipment equipment, User requester, LocalDateTime start, LocalDateTime end,
+    private WorkOrder saveReservation(Equipment equipment, User requester, LocalDateTime start, LocalDateTime end,
             WorkOrderStatus status) {
         WorkOrder workOrder = new WorkOrder();
         workOrder.setEquipment(equipment);
@@ -457,7 +611,7 @@ public class WorkOrderIntegrationTest {
         workOrder.setStartTime(start);
         workOrder.setEndTime(end);
         workOrder.setStatus(status);
-        workOrderRepository.save(workOrder);
+        return workOrderRepository.save(workOrder);
     }
 
     private LocalDateTime at(LocalTime time) {
