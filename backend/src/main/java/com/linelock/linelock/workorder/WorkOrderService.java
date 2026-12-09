@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -49,12 +50,21 @@ public class WorkOrderService {
     // ADMIN 여부를 토큰의 role이 아니라 DB의 최신 값으로 확인함: 토큰은 발급 시점의 역할이라 강등된 뒤에도 만료까지 통하지만,
     // DB 값은 즉시 반영됨. 요청자 비교를 위해 호출자의 DB id가 어차피 필요해서 사용자 조회는 추가 비용이 없음
     public WorkOrder findById(Long id, String loginId) {
-        // 토큰은 유효한데 호출자가 DB에 없는 경우(계정 삭제 등)는 404가 아니라 401: 신원을 인정할 수 없다는 뜻
-        User caller = userRepository.findByLoginId(loginId)
-                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        User caller = findCaller(loginId);
         // 없는 작업지시는 권한 검사보다 먼저 404로 응답됨
         WorkOrder workOrder = findById(id);
+        checkOwnerOrAdmin(caller, workOrder);
+        return workOrder;
+    }
 
+    // 토큰은 유효한데 호출자가 DB에 없는 경우(계정 삭제 등)는 404가 아니라 401: 신원을 인정할 수 없다는 뜻
+    private User findCaller(String loginId) {
+        return userRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+    }
+
+    // 요청자 본인이거나 ADMIN만 통과. 조회, 취소, 종료가 같은 규칙을 쓰도록 한 곳에 둠
+    private void checkOwnerOrAdmin(User caller, WorkOrder workOrder) {
         boolean isAdmin = caller.getRole() == UserRole.ADMIN;
         // 요청자는 문자열(loginId)이 아니라 id로 비교. requester가 null일 수 있는 예전 데이터(요청자 없이 저장된 것)는
         // 본인 것이 아니므로 NPE(500)가 나지 않게 null이면 비교하지 않음
@@ -67,7 +77,6 @@ public class WorkOrderService {
         if (!isAdmin && !isOwner) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
-        return workOrder;
     }
 
     // 설비의 "시간대"를 예약하는 메서드. 설비 상태는 바꾸지 않음 (상태는 실제 기계의 상태이고, 예약은 시간표)
@@ -164,6 +173,52 @@ public class WorkOrderService {
         }
         int limitedSize = Math.min(size, MAX_PAGE_SIZE);
         return workOrderRepository.findByRequesterLoginId(loginId, PageRequest.of(page, limitedSize));
+    }
+
+    // 시작 전의 확정 예약을 취소: 상태를 CANCELLED로 바꿔 그 시간대를 비움 (지우지 않고 이력으로 남김)
+    // 취소와 종료가 동시에 와도 하나만 적용되도록, 행을 잠근 채로 상태를 확인하고 바꿈
+    // 호출자 확인(401) -> 작업지시 조회(404) -> 권한(403) -> 상태/시각(409) 순서: 권한 없는 사람에게는 상태를 알려주지 않음
+    // 여기는 Redis 락이 없어서 @Transactional로 충분함: 커밋은 메서드가 끝날 때 일어나고 행 잠금도 그때 풀림
+    // (예약은 Redis 락이 메서드 안에 있어서, 락이 풀린 "뒤에" 커밋되는 틈이 생겨 TransactionTemplate을 썼음)
+    @Transactional
+    public WorkOrder cancel(Long id, String loginId) {
+        WorkOrder workOrder = findLockedForChange(id, loginId);
+
+        // 시작 정각부터는 이미 시작한 것으로 봄 (지금이 시작보다 "앞"일 때만 취소 가능)
+        boolean beforeStart = LocalDateTime.now(clock).isBefore(workOrder.getStartTime());
+        if (workOrder.getStatus() != WorkOrderStatus.CONFIRMED || !beforeStart) {
+            throw new CustomException(ErrorCode.WORK_ORDER_NOT_CANCELLABLE);
+        }
+        // 저장 호출이 없어도 됨: 트랜잭션 안에서 읽은 엔티티는 바뀐 값이 커밋할 때 자동으로 반영됨
+        workOrder.setStatus(WorkOrderStatus.CANCELLED);
+        return workOrder;
+    }
+
+    // 사용 중인 확정 예약을 일찍 끝냄: 종료 시간을 지금으로 줄이고 COMPLETED로 바꿔, 남은 시간대를 다른 사람이 쓸 수 있게 함
+    // 취소와 같은 순서(401 -> 404 -> 403 -> 409)와 같은 이유로 @Transactional + 행 잠금을 씀
+    @Transactional
+    public WorkOrder complete(Long id, String loginId) {
+        WorkOrder workOrder = findLockedForChange(id, loginId);
+
+        // 사용 중 = 시작 <= 지금 < 종료. 시작 전이면 취소할 일이고, 종료 정각부터는 이미 끝난 것으로 봄
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean inUse = !now.isBefore(workOrder.getStartTime()) && now.isBefore(workOrder.getEndTime());
+        if (workOrder.getStatus() != WorkOrderStatus.CONFIRMED || !inUse) {
+            throw new CustomException(ErrorCode.WORK_ORDER_NOT_COMPLETABLE);
+        }
+        workOrder.setEndTime(now);
+        workOrder.setStatus(WorkOrderStatus.COMPLETED);
+        return workOrder;
+    }
+
+    // 취소/종료 공통: 호출자 확인(401) -> 행을 잠그고 조회(404) -> 권한(403)
+    // 잠금은 트랜잭션이 끝날 때까지 유지되므로 반드시 @Transactional 메서드 안에서 불러야 함
+    private WorkOrder findLockedForChange(Long id, String loginId) {
+        User caller = findCaller(loginId);
+        WorkOrder workOrder = workOrderRepository.findWithLockById(id)
+                .orElseThrow(() -> new CustomException(ErrorCode.WORK_ORDER_NOT_FOUND));
+        checkOwnerOrAdmin(caller, workOrder);
+        return workOrder;
     }
 
 }

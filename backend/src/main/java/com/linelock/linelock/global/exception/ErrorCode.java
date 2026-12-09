@@ -26,6 +26,10 @@ public enum ErrorCode {
     RESERVATION_IN_PAST(HttpStatus.BAD_REQUEST, "지난 시간은 예약할 수 없습니다."),
     RESERVATION_TOO_LONG(HttpStatus.BAD_REQUEST, "한 번에 예약할 수 있는 최대 시간을 넘었습니다."),
     EQUIPMENT_UNDER_MAINTENANCE(HttpStatus.CONFLICT, "점검 중인 설비는 예약할 수 없습니다."),
+    // 취소/조기 종료의 거절 사유. 요청 형식은 맞지만 "지금 이 작업지시의 상태나 시각"과 부딪히므로 400이 아니라 409
+    // 프론트가 코드로 분기해 안내를 달리함 (이미 취소됨/시작됨 vs 이미 끝남/사용 중 아님)
+    WORK_ORDER_NOT_CANCELLABLE(HttpStatus.CONFLICT, "시작 전의 확정된 예약만 취소할 수 있습니다."),
+    WORK_ORDER_NOT_COMPLETABLE(HttpStatus.CONFLICT, "사용 중인 확정 예약만 종료할 수 있습니다."),
     // 락을 못 얻었다는 건 "같은 설비를 다른 요청이 지금 처리 중"이라는 뜻이라, 서버 장애(503)가 아니라 자원 충돌(409)로 봄
     LOCK_ACQUISITION_FAILED(HttpStatus.CONFLICT, "다른 요청이 처리 중입니다. 잠시 후 다시 시도해주세요."),
     // 낙관적 락(@Version) 충돌: 같은 행을 동시에 수정하다 먼저 저장한 쪽에 밀린 경우. 다시 시도하면 대부분 풀리는 일시적 충돌

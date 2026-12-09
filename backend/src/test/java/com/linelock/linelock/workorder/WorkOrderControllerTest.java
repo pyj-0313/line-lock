@@ -339,6 +339,76 @@ public class WorkOrderControllerTest {
                 verify(workOrderService, never()).findMine(anyString(), anyInt(), anyInt());
         }
 
+        @Test 
+        @WithMockUser(username = "demotest")
+        void 예약을_취소하면_바뀐_작업지시가_내려온다() throws Exception {
+                WorkOrder cancelled = myWorkOrder(1L, "EQ-001");
+                cancelled.setStatus(WorkOrderStatus.CANCELLED);
+                when(workOrderService.cancel(1L, "demotest")).thenReturn(cancelled);
+
+                mockMvc.perform(post("/api/workorders/1/cancel"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                                .andExpect(jsonPath("$.equipmentNumber").value("EQ-001"))
+                                .andExpect(jsonPath("$.length()").value(7));
+        }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 예약을_종료하면_바뀐_작업지시가_내려온다() throws Exception {
+                WorkOrder completed = myWorkOrder(1L, "EQ-001");
+                completed.setStatus(WorkOrderStatus.COMPLETED);
+                when(workOrderService.complete(1L, "demotest")).thenReturn(completed);
+
+                mockMvc.perform(post("/api/workorders/1/complete"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 취소할_수_없는_상태면_409() throws Exception {
+                when(workOrderService.cancel(1L, "demotest"))
+                                .thenThrow(new CustomException(ErrorCode.WORK_ORDER_NOT_CANCELLABLE));
+
+                mockMvc.perform(post("/api/workorders/1/cancel"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.code").value("WORK_ORDER_NOT_CANCELLABLE"));
+        }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 종료할_수_없는_상태면_409() throws Exception {
+                when(workOrderService.complete(1L, "demotest"))
+                                .thenThrow(new CustomException(ErrorCode.WORK_ORDER_NOT_COMPLETABLE));
+
+                mockMvc.perform(post("/api/workorders/1/complete"))
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.code").value("WORK_ORDER_NOT_COMPLETABLE"));
+        }
+
+        @Test
+        @WithMockUser(username = "demotest")
+        void 남의_예약을_취소하면_403() throws Exception {
+                when(workOrderService.cancel(1L, "demotest"))
+                                .thenThrow(new CustomException(ErrorCode.FORBIDDEN));
+
+                mockMvc.perform(post("/api/workorders/1/cancel"))
+                                .andExpect(status().isForbidden())
+                                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+
+        @Test
+        void 로그인하지_않으면_취소와_종료는_401() throws Exception {
+                mockMvc.perform(post("/api/workorders/1/cancel"))
+                                .andExpect(status().isUnauthorized());
+                mockMvc.perform(post("/api/workorders/1/complete"))
+                                .andExpect(status().isUnauthorized());
+
+                verify(workOrderService, never()).cancel(anyLong(), anyString());
+                verify(workOrderService, never()).complete(anyLong(), anyString());
+        }
+
         private WorkOrder myWorkOrder(Long id, String equipmentNumber) {
                 Equipment equipment = new Equipment();
                 equipment.setId(10L);
