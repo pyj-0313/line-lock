@@ -73,7 +73,8 @@
         <aside class="sidebar">
             <strong class="sidebar-brand">line-lock</strong>
             <nav>
-                <a class="sidebar-link" href="#" aria-current="page">설비 목록</a>
+                <a class="sidebar-link" id="nav-equipments" href="#" aria-current="page">설비 목록</a>
+                <a class="sidebar-link" id="nav-my-workorders" href="#">내 작업지시</a>
             </nav>
             <button type="button" id="logout-button" class="sidebar-logout">로그아웃</button>
         </aside>
@@ -145,6 +146,31 @@
                         <button type="submit">예약하기</button>
                     </div>
                 </form>
+            </div>
+            <!-- 내 작업지시 화면 (처음에는 숨김) -->
+            <div id="my-workorders-page" hidden>
+                <div class="page-title">
+                    <h2>내 작업지시</h2>
+                </div>
+
+                <!-- 취소/종료 결과 안내: 성공은 초록, 실패는 빨강 -->
+                <p id="my-workorders-notice" class="notice" role="status" hidden></p>
+                <p id="my-workorders-error" class="form-message" role="alert"></p>
+
+                <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
+                <div id="my-workorders-state" class="list-state" hidden>
+                    <p id="my-workorders-state-text" role="status"></p>
+                    <button type="button" id="my-workorders-retry" class="button-secondary">다시 시도</button>
+                </div>
+
+                <!-- 작업지시 항목이 JavaScript로 채워지는 자리 -->
+                <ul id="my-workorders-list" class="workorder-list"></ul>
+                <!-- 페이지 이동 (페이지가 2개 이상일 때만 보임) -->
+                <nav id="my-workorders-pager" class="pager" aria-label="내 작업지시 페이지 이동" hidden>
+                    <button type="button" id="my-workorders-prev" class="button-secondary">이전</button>
+                    <span id="my-workorders-page-info"></span>
+                    <button type="button" id="my-workorders-next" class="button-secondary">다음</button>
+                </nav>
             </div>
         </section>
     </div>

@@ -337,6 +337,18 @@ input[aria-invalid="true"] {
     --badge-text: var(--status-maintenance-text);
 }
 
+.status-badge[data-status='CONFIRMED'] {
+    --badge-color: var(--status-maintenance);
+    --badge-text: var(--status-maintenance-text);
+}
+
+.status-badge[data-status='COMPLETED'] {
+    --badge-color: var(--status-running);
+    --badge-text: var(--status-running-text);
+}
+
+/* CANCELLED는 기본값(회색)을 그대로 씀 */
+
 /* 12. 목록 상태 안내 (불러오는 중, 빈 목록, 오류) */
 .list-state {
     display: flex;
@@ -365,6 +377,12 @@ input[aria-invalid="true"] {
         border-bottom: 1px solid var(--color-border);
     }
 
+    /* 메뉴 링크를 가로로 나열: 좁은 화면에서도 두 링크가 세로로 쌓이지 않게 함 */
+    .sidebar nav {
+        display: flex;
+        gap: var(--space-1);
+    }
+
     /* 좁아도 메뉴 글자가 두 줄로 쪼개지지 않게 함 */
     .sidebar-brand,
     .sidebar-link,
@@ -379,6 +397,23 @@ input[aria-invalid="true"] {
 
     .app-content {
         padding: var(--space-2);
+    }
+}
+
+/* 13-1. 폰 화면: 메뉴가 한 줄에 들어가도록 간격을 줄이고, 더 좁으면 로그아웃을 아래 줄로 내림 */
+@media (max-width: 480px) {
+    .sidebar {
+        flex-wrap: wrap;
+        gap: var(--space-1);
+        padding: var(--space-1) 12px;
+    }
+
+    .sidebar-link {
+        padding: 10px 8px;
+    }
+
+    .sidebar-logout {
+        padding: 0 8px;
     }
 }
 
@@ -514,6 +549,49 @@ textarea[aria-invalid="true"] {
 
 .start-now {
     align-self: flex-start;
+}
+
+/* 17. 내 작업지시 */
+.workorder-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.workorder-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+/* 한 줄을 다 차지해서 항상 다음 줄에 나옴. 공백 없는 긴 글도 줄을 바꿔 가로 스크롤을 막음 */
+.workorder-description {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+}
+
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+/* 항목의 첫 줄 오른쪽 끝에 둠 (좁은 화면에서 줄이 바뀌면 그 줄의 오른쪽 끝) */
+.workorder-action {
+    margin-left: auto;
 }
 
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
