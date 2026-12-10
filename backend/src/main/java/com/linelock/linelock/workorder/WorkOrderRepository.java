@@ -51,16 +51,20 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     // JOIN FETCH: 설비를 한 번의 쿼리로 함께 가져옴. 없으면 항목마다 설비를 따로 조회함(N+1)
     // countQuery를 따로 쓴 이유: 전체 개수를 세는 쿼리에는 JOIN FETCH를 쓸 수 없고, 개수에는 설비 정보가 필요 없음
     // 정렬을 쿼리에 고정한 이유: 정렬 기준이 요청 값에 따라 바뀌지 않게 하려는 것 (Pageable에는 page/size만 담음)
+    // status가 null이면 상태로 거르지 않음. 조회 쿼리와 개수 쿼리에 같은 조건을 넣어야 거른 결과의 전체 개수가 맞음
     @Query(value = """
             SELECT w FROM WorkOrder w
             JOIN FETCH w.equipment
             WHERE w.requester.loginId = :loginId
+            AND (:status IS NULL OR w.status = :status)
             ORDER BY w.startTime DESC, w.id DESC
             """, countQuery = """
             SELECT COUNT(w) FROM WorkOrder w
             WHERE w.requester.loginId = :loginId
+            AND (:status IS NULL OR w.status = :status)
             """)
-    Page<WorkOrder> findByRequesterLoginId(@Param("loginId") String loginId, Pageable pageable);
+    Page<WorkOrder> findByRequesterLoginId(@Param("loginId") String loginId,
+            @Param("status") WorkOrderStatus status, Pageable pageable);
 
     // 취소/종료처럼 같은 작업지시의 상태를 바꾸는 요청이 동시에 오면 하나만 적용되어야 해서, 행을 잠그고(SELECT ... FOR UPDATE) 읽음
     // 잠금은 트랜잭션이 끝날 때(커밋/롤백)까지 유지되어, 뒤에 온 요청은 앞 요청이 끝나길 기다렸다가 "바뀐 상태"를 읽음

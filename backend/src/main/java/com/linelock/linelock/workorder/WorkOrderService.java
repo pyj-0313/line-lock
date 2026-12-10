@@ -172,7 +172,7 @@ public class WorkOrderService {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
         int limitedSize = Math.min(size, MAX_PAGE_SIZE);
-        return workOrderRepository.findByRequesterLoginId(loginId, PageRequest.of(page, limitedSize));
+        return workOrderRepository.findByRequesterLoginId(loginId, null, PageRequest.of(page, limitedSize));
     }
 
     // 시작 전의 확정 예약을 취소: 상태를 CANCELLED로 바꿔 그 시간대를 비움 (지우지 않고 이력으로 남김)
