@@ -566,6 +566,11 @@ textarea[aria-invalid="true"] {
     margin-top: var(--space-3);
 }
 
+/* 항목의 첫 줄 오른쪽 끝에 둠 (좁은 화면에서 줄이 바뀌면 그 줄의 오른쪽 끝) */
+.workorder-action {
+    margin-left: auto;
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {

@@ -10,6 +10,24 @@ const STATUS_LABELS = {
 // 한 번에 가져올 개수 (서버의 최대값은 50)
 const PAGE_SIZE = 20;
 
+// 동작별 설정: 처리 함수 하나로 취소와 종료를 모두 다룸
+// 동작 이름(cancel, complete)은 서버 주소의 마지막 부분과 같음
+// staleCode: 화면이 보여준 상태와 서버의 실제 상태가 달라졌다는 뜻의 에러 코드
+const ACTIONS = {
+    cancel: {
+        label: '예약 취소',
+        confirmText: '이 예약을 취소할까요?',
+        doneText: '예약을 취소했습니다.',
+        staleCode: 'WORK_ORDER_NOT_CANCELLABLE',
+    },
+    complete: {
+        label: '작업 종료',
+        confirmText: '지금 작업을 종료할까요? 남은 시간은 다른 사람이 예약할 수 있게 됩니다.',
+        doneText: '작업을 종료했습니다.',
+        staleCode: 'WORK_ORDER_NOT_COMPLETABLE',
+    },
+};
+
 const list = document.querySelector('#my-workorders-list');
 const stateBox = document.querySelector('#my-workorders-state');
 const stateText = document.querySelector('#my-workorders-state-text');
@@ -19,11 +37,27 @@ const pager = document.querySelector('#my-workorders-pager');
 const prevButton = document.querySelector('#my-workorders-prev');
 const nextButton = document.querySelector('#my-workorders-next');
 const pageInfo = document.querySelector('#my-workorders-page-info');
+const notice = document.querySelector('#my-workorders-notice');
+const errorMessage = document.querySelector('#my-workorders-error');
 
 // 요청마다 번호를 매겨서, 늦게 도착한 이전 요청의 응답을 무시하기 위한 값
 let requestSeq = 0;
 // 지금 보고 있는(또는 불러오는 중인) 페이지. 0부터 시작
 let currentPage = 0;
+
+function clearMessages() {
+    notice.hidden = true;
+    errorMessage.textContent = '';
+}
+
+function showNotice(text) {
+    notice.textContent = text;
+    notice.hidden = false;
+}
+
+function showError(text) {
+    errorMessage.textContent = text;
+}
 
 function showState(text, canRetry = false) {
     stateText.textContent = text;
@@ -34,6 +68,59 @@ function showState(text, canRetry = false) {
 // "2026-12-10T09:00:00" -> "12/10 09:00" (자정을 넘는 예약이 있어서 양쪽 모두 날짜를 보여줌)
 function formatTime(isoDateTime) {
     return `${isoDateTime.slice(5, 10).replace('-', '/')} ${isoDateTime.slice(11, 16)}`;
+}
+
+// 이 예약에 보여줄 버튼: 취소는 시작 전, 종료는 사용 중인 확정 예약에만 (서버의 규칙과 같음)
+// 서버는 시간대 없는 시각을 주므로 브라우저의 지역 시간(한국)으로 읽음. 최종 판단은 항상 서버가 함(409)
+function availableAction(workOrder) {
+    if (workOrder.status !== 'CONFIRMED') {
+        return null;
+    }
+    const now = new Date();
+    if (now < new Date(workOrder.startTime)) {
+        return 'cancel';
+    }
+    if (now < new Date(workOrder.endTime)) {
+        return 'complete';
+    }
+    return null;
+}
+
+function createActionButton(workOrder, actionName) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button-secondary workorder-action';
+    button.textContent = ACTIONS[actionName].label;
+    button.addEventListener('click', () => runAction(workOrder, actionName, button));
+    return button;
+}
+
+async function runAction(workOrder, actionName, button) {
+    const action = ACTIONS[actionName];
+    if (!window.confirm(action.confirmText)) {
+        return;
+    }
+    clearMessages();
+    button.disabled = true; // 응답이 오기 전에 한 번 더 누르는 것을 막음
+
+    try {
+        await request(`/api/workorders/${workOrder.id}/${actionName}`, { method: 'POST' });
+        showNotice(action.doneText);
+        loadMyWorkorders(currentPage); // 보고 있던 페이지를 다시 불러옴
+    } catch (error) {
+        // 로그인 만료는 api.js가 알리고 main.js가 로그인 화면으로 바꿈
+        if (error.code === 'UNAUTHORIZED') {
+            return;
+        }
+        if (error.code === action.staleCode) {
+            // 화면을 연 사이에 시간이 지났거나 다른 곳에서 먼저 바뀐 경우: 최신 상태를 다시 보여줌
+            showError(`${error.message} 목록을 새로 불러왔습니다.`);
+            loadMyWorkorders(currentPage);
+            return;
+        }
+        showError(error.message);
+        button.disabled = false; // 목록을 다시 불러오지 않으니 다시 누를 수 있게 함
+    }
 }
 
 // 서버 값은 textContent로만 넣음 (XSS 방지)
@@ -56,7 +143,12 @@ function createItem(workOrder) {
     description.className = 'workorder-description';
     description.textContent = workOrder.description;
 
-    item.append(equipment, status, time, description);
+    item.append(equipment, status, time);
+    const action = availableAction(workOrder);
+    if (action) {
+        item.append(createActionButton(workOrder, action));
+    }
+    item.append(description);
     return item;
 }
 
@@ -70,6 +162,7 @@ function showPager(result) {
 
 // 이전/다음: 새 페이지를 불러오고, 긴 목록의 중간에서 눌러도 맨 위부터 보이게 함
 function goToPage(page) {
+    clearMessages();
     loadMyWorkorders(page);
     pageRoot.scrollIntoView();
 }
@@ -112,9 +205,16 @@ export function clearMyWorkorders() {
     list.replaceChildren();
     pager.hidden = true;
     stateBox.hidden = true;
+    clearMessages();
+}
+
+// 메뉴로 들어올 때: 이전 안내를 지우고 첫 페이지부터 보여줌
+export function openMyWorkorders() {
+    clearMessages();
+    loadMyWorkorders();
 }
 
 // 이벤트 객체가 page로 넘어가지 않게 화살표 함수로 감싸고, 실패한 바로 그 페이지를 다시 불러옴
 retryButton.addEventListener('click', () => loadMyWorkorders(currentPage));
 prevButton.addEventListener('click', () => goToPage(currentPage - 1));
-nextButton.addEventListener('click', () => goToPage(currentPage + 1));
+nextButton.addEventListener('click', () => goToPage(currentPage + 1)); 

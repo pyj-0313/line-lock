@@ -4,7 +4,7 @@ import { loadEquipments, clearEquipments } from './equipments.js';
 import { clearFieldErrors, showFieldErrors } from './forms.js';
 import { closeReservation } from './reservation.js';
 import { showPage } from './navigation.js';
-import { loadMyWorkorders, clearMyWorkorders } from './myworkorders.js';
+import { clearMyWorkorders, openMyWorkorders } from './myworkorders.js';
 
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
@@ -121,7 +121,7 @@ signupTab.addEventListener('click', () => showTab(true));
 navMyWorkorders.addEventListener('click', () => {
     closeReservation(); // 예약 화면을 열어 둔 채 넘어와도 입력과 현황을 정리
     showPage('my-workorders');
-    loadMyWorkorders(); // 누를 때마다 새로 불러와서 방금 만든 예약도 보이게 함
+    openMyWorkorders(); // 누를 때마다 안내를 지우고 새로 불러와서 방금 만든 예약도 보이게 함
 });
 
 window.addEventListener('auth:expired', () => {
