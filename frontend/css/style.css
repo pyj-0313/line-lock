@@ -589,6 +589,37 @@ textarea[aria-invalid="true"] {
     margin-top: var(--space-3);
 }
 
+/* 상태 필터 탭: 알약 모양, 선택된 탭만 파란색 */
+.filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+}
+
+/* 맨 위의 button 기본 규칙(파란 배경, 높이 40px)보다 앞서도록 button.filter-tab으로 씀 */
+button.filter-tab {
+    height: 32px;
+    padding: 0 var(--space-2);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+}
+
+button.filter-tab:hover {
+    color: var(--color-primary);
+    background: var(--color-surface);
+    border-color: var(--color-primary);
+}
+
+/* 선택된 탭: hover 규칙보다 아래에 둬야 선택된 탭 위에 마우스를 올려도 파란색이 유지됨 */
+button.filter-tab[aria-pressed="true"] {
+    color: var(--color-surface);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
 /* 항목의 첫 줄 오른쪽 끝에 둠 (좁은 화면에서 줄이 바뀌면 그 줄의 오른쪽 끝) */
 .workorder-action {
     margin-left: auto;

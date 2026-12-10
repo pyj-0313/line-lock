@@ -152,6 +152,13 @@
                 <div class="page-title">
                     <h2>내 작업지시</h2>
                 </div>
+                <!-- 상태 필터: 누른 상태만 보여줌. data-status가 서버에 보내는 값이고 "전체"는 비워 둠 -->
+                <div id="my-workorders-filter" class="filter-tabs" role="group" aria-label="작업지시 상태 선택">
+                    <button type="button" class="filter-tab" data-status="" aria-pressed="true">전체</button>
+                    <button type="button" class="filter-tab" data-status="CONFIRMED" aria-pressed="false">확정</button>
+                    <button type="button" class="filter-tab" data-status="COMPLETED" aria-pressed="false">완료</button>
+                    <button type="button" class="filter-tab" data-status="CANCELLED" aria-pressed="false">취소</button>
+                </div>
 
                 <!-- 취소/종료 결과 안내: 성공은 초록, 실패는 빨강 -->
                 <p id="my-workorders-notice" class="notice" role="status" hidden></p>
