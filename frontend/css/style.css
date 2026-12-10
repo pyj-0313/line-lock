@@ -557,6 +557,15 @@ textarea[aria-invalid="true"] {
     overflow-wrap: anywhere;
 }
 
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
 /* 키보드로 이동할 때 지금 선택된 곳이 보이게 함 */
 input:focus-visible,
 button:focus-visible {

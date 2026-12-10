@@ -161,6 +161,12 @@
 
                 <!-- 작업지시 항목이 JavaScript로 채워지는 자리 -->
                 <ul id="my-workorders-list" class="workorder-list"></ul>
+                <!-- 페이지 이동 (페이지가 2개 이상일 때만 보임) -->
+                <nav id="my-workorders-pager" class="pager" aria-label="내 작업지시 페이지 이동" hidden>
+                    <button type="button" id="my-workorders-prev" class="button-secondary">이전</button>
+                    <span id="my-workorders-page-info"></span>
+                    <button type="button" id="my-workorders-next" class="button-secondary">다음</button>
+                </nav>
             </div>
         </section>
     </div>

@@ -14,9 +14,16 @@ const list = document.querySelector('#my-workorders-list');
 const stateBox = document.querySelector('#my-workorders-state');
 const stateText = document.querySelector('#my-workorders-state-text');
 const retryButton = document.querySelector('#my-workorders-retry');
+const pageRoot = document.querySelector('#my-workorders-page');
+const pager = document.querySelector('#my-workorders-pager');
+const prevButton = document.querySelector('#my-workorders-prev');
+const nextButton = document.querySelector('#my-workorders-next');
+const pageInfo = document.querySelector('#my-workorders-page-info');
 
 // 요청마다 번호를 매겨서, 늦게 도착한 이전 요청의 응답을 무시하기 위한 값
 let requestSeq = 0;
+// 지금 보고 있는(또는 불러오는 중인) 페이지. 0부터 시작
+let currentPage = 0;
 
 function showState(text, canRetry = false) {
     stateText.textContent = text;
@@ -53,19 +60,36 @@ function createItem(workOrder) {
     return item;
 }
 
-export async function loadMyWorkorders() {
+// 서버가 알려준 페이지 정보로 이동 영역을 갱신 (페이지가 1개 이하이면 숨김)
+function showPager(result) {
+    pager.hidden = result.totalPages <= 1;
+    pageInfo.textContent = `${result.page + 1} / ${result.totalPages} 페이지 (전체 ${result.totalElements}건)`;
+    prevButton.disabled = result.page === 0;
+    nextButton.disabled = result.page >= result.totalPages - 1;
+}
+
+// 이전/다음: 새 페이지를 불러오고, 긴 목록의 중간에서 눌러도 맨 위부터 보이게 함
+function goToPage(page) {
+    loadMyWorkorders(page);
+    pageRoot.scrollIntoView();
+}
+
+export async function loadMyWorkorders(page = 0) {
     const seq = ++requestSeq;
+    currentPage = page;
 
     list.replaceChildren();
+    pager.hidden = true;
     showState('불러오는 중입니다...');
 
     try {
-        const result = await request(`/api/workorders/mine?page=0&size=${PAGE_SIZE}`);
+        const result = await request(`/api/workorders/mine?page=${page}&size=${PAGE_SIZE}`);
         // 기다리는 사이 다시 불러오거나 화면을 떠났다면 이 응답은 버림
         if (seq !== requestSeq) {
             return;
         }
         list.replaceChildren(...result.content.map(createItem));
+        showPager(result);
 
         if (result.content.length === 0) {
             showState('예약한 작업지시가 없습니다.');
@@ -84,8 +108,13 @@ export async function loadMyWorkorders() {
 // 로그아웃할 때: 아직 오지 않은 응답이 나중에 화면을 바꾸지 않게 무효화
 export function clearMyWorkorders() {
     requestSeq++;
+    currentPage = 0;
     list.replaceChildren();
+    pager.hidden = true;
     stateBox.hidden = true;
 }
 
-retryButton.addEventListener('click', loadMyWorkorders);
+// 이벤트 객체가 page로 넘어가지 않게 화살표 함수로 감싸고, 실패한 바로 그 페이지를 다시 불러옴
+retryButton.addEventListener('click', () => loadMyWorkorders(currentPage));
+prevButton.addEventListener('click', () => goToPage(currentPage - 1));
+nextButton.addEventListener('click', () => goToPage(currentPage + 1));
