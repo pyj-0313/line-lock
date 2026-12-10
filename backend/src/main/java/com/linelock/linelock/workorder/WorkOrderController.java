@@ -22,17 +22,19 @@ public class WorkOrderController {
 
     private final WorkOrderService workOrderService;
 
-    // GET /api/workorders/mine?page=0&size=20 : 로그인한 사용자 본인의 작업지시 목록 (최근 시작 순, 페이지 단위)
+    // GET /api/workorders/mine?status=CONFIRMED&page=0&size=20 : 로그인한 사용자 본인의 작업지시 목록 (최근 시작 순, 페이지 단위)
+    // status는 선택(생략하면 전체). 없는 상태 값(status=abc)은 숫자 자리에 문자를 넣었을 때처럼 400으로 응답됨
     // 조회 대상은 URL이 아니라 토큰의 로그인 아이디(Principal)라서 남의 것은 요청할 방법이 없음
     // page는 0부터, size는 기본 20(서비스에서 최대 50으로 제한). 숫자가 아닌 값(page=abc)은 400으로 응답됨
     // 엔티티 -> DTO 변환은 컨트롤러에서 함 (설비는 쿼리에서 미리 읽어 와서 변환 중에 추가 쿼리가 나가지 않음)
     @GetMapping("/mine")
     public PageResponse<MyWorkOrderResponse> getMyWorkOrders(
+            @RequestParam(required = false) WorkOrderStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Principal principal) {
         return PageResponse.from(
-                workOrderService.findMine(principal.getName(), page, size).map(MyWorkOrderResponse::from));
+                workOrderService.findMine(principal.getName(), status, page, size).map(MyWorkOrderResponse::from));
     }
 
     // GET /api/workorders/{id} : 특정 WorkOrder 조회

@@ -167,12 +167,13 @@ public class WorkOrderService {
     // page/size는 컨트롤러가 Pageable 통째로 받지 않고 숫자로만 받아 여기서 직접 만듦: Pageable을 그대로 받으면
     // 클라이언트가 sort 값을 보내 정렬 기준을 바꾸거나 없는 필드를 넣어 500을 낼 수 있고, 정렬은 쿼리에 고정해 둠
     // 잘못된 값(음수 page, 1 미만 size)는 400, 너무 큰 size는 오류가 아니라 상한으로 줄임
-    public Page<WorkOrder> findMine(String loginId, int page, int size) {
+    // status가 null이면 상태로 거르지 않고 전체를 조회함
+    public Page<WorkOrder> findMine(String loginId, WorkOrderStatus status, int page, int size) {
         if (page < 0 || size < 1) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
         int limitedSize = Math.min(size, MAX_PAGE_SIZE);
-        return workOrderRepository.findByRequesterLoginId(loginId, PageRequest.of(page, limitedSize));
+        return workOrderRepository.findByRequesterLoginId(loginId, status, PageRequest.of(page, limitedSize));
     }
 
     // 시작 전의 확정 예약을 취소: 상태를 CANCELLED로 바꿔 그 시간대를 비움 (지우지 않고 이력으로 남김)
