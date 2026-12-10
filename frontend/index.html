@@ -73,7 +73,8 @@
         <aside class="sidebar">
             <strong class="sidebar-brand">line-lock</strong>
             <nav>
-                <a class="sidebar-link" href="#" aria-current="page">설비 목록</a>
+                <a class="sidebar-link" id="nav-equipments" href="#" aria-current="page">설비 목록</a>
+                <a class="sidebar-link" id="nav-my-workorders" href="#">내 작업지시</a>
             </nav>
             <button type="button" id="logout-button" class="sidebar-logout">로그아웃</button>
         </aside>
@@ -145,6 +146,12 @@
                         <button type="submit">예약하기</button>
                     </div>
                 </form>
+            </div>
+            <!-- 내 작업지시 화면 (처음에는 숨김) -->
+            <div id="my-workorders-page" hidden>
+                <div class="page-title">
+                    <h2>내 작업지시</h2>
+                </div>
             </div>
         </section>
     </div>

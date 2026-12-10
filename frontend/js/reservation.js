@@ -2,15 +2,14 @@ import { request } from "./api.js";
 import { loadEquipments } from "./equipments.js";
 import { clearFieldErrors, showFieldErrors } from "./forms.js";
 import { closeSlots, loadSlots, openSlots, showDate } from "./slots.js";
+import { showPage } from "./navigation.js";
 
-const equipmentPage = document.querySelector('#equipment-page');
-const reservationPage = document.querySelector('#reservation-page');
 const form = document.querySelector('#reservation-form');
 const equipmentNumber = document.querySelector('#reservation-equipment');
 const description = document.querySelector('#description');
 const descriptionCount = document.querySelector('#description-count');
 const cancelButton = document.querySelector('#reservation-cancel');
-const listLink = document.querySelector('.sidebar-link');
+const listLink = document.querySelector('#nav-equipments');
 const message = document.querySelector('#reservation-message');
 const notice = document.querySelector('#equipment-notice');
 const backButton = document.querySelector('#reservation-back');
@@ -46,14 +45,12 @@ function openReservation(equipment) {
     openSlots(equipment.id);
     equipmentNumber.textContent = equipment.equipmentNumber;
 
-    equipmentPage.hidden = true;
-    reservationPage.hidden = false;
+    showPage('reservation');
     description.focus();
 }
 
 export function closeReservation() {
-    reservationPage.hidden = true;
-    equipmentPage.hidden = false;
+    showPage('equipments');
     notice.hidden = true;
     closeSlots();
 }

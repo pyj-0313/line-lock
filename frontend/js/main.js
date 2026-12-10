@@ -3,6 +3,7 @@ import { saveToken, getToken, removeToken } from './auth.js';
 import { loadEquipments, clearEquipments } from './equipments.js';
 import { clearFieldErrors, showFieldErrors } from './forms.js';
 import { closeReservation } from './reservation.js';
+import { showPage } from './navigation.js';
 
 // 1. 화면 요소 찾기
 const loginForm = document.querySelector('#login-form');
@@ -14,6 +15,7 @@ const loginTab = document.querySelector('#login-tab');
 const signupTab = document.querySelector('#signup-tab');
 const authView = document.querySelector('#auth-view');
 const appView = document.querySelector('#app-view');
+const navMyWorkorders = document.querySelector('#nav-my-workorders');
 
 // 2. 화면을 바꾸는 함수들
 // textContent는 글자를 그대로 넣어서, 서버 값에 HTML이 섞여도 실행되지 않음 (XSS 방지)
@@ -52,6 +54,7 @@ function showLoggedOut() {
     userName.textContent = '';
     clearEquipments();
     closeReservation();
+    showPage('equipments');
 }
 
 async function showLoggedIn() {
@@ -112,6 +115,11 @@ logoutButton.addEventListener('click', () => {
 
 loginTab.addEventListener('click', () => showTab(false));
 signupTab.addEventListener('click', () => showTab(true));
+
+navMyWorkorders.addEventListener('click', () => {
+    closeReservation(); // 예약 화면을 열어 둔 채 넘어와도 입력과 현황을 정리
+    showPage('my-workorders');
+});
 
 window.addEventListener('auth:expired', () => {
     showLoggedOut();
