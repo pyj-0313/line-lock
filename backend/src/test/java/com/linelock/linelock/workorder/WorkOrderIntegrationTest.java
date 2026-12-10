@@ -335,7 +335,7 @@ public class WorkOrderIntegrationTest {
         saveReservation(equipment, other, dt(5, 9), dt(5, 10), WorkOrderStatus.CONFIRMED); // 남의 것: 제외
 
         // when
-        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 20);
+        Page<WorkOrder> found = workOrderService.findMine("it-me", null, 0, 20);
 
         // then
         assertThat(found.getContent()).extracting(WorkOrder::getStartTime)
@@ -355,7 +355,7 @@ public class WorkOrderIntegrationTest {
         // when: 10개씩 3페이지를 차례로 읽음
         List<Long> ids = new ArrayList<>();
         for (int page = 0; page < 3; page++) {
-            workOrderService.findMine("it-me", page, 10).getContent().forEach(w -> ids.add(w.getId()));
+            workOrderService.findMine("it-me", null, page, 10).getContent().forEach(w -> ids.add(w.getId()));
         }
 
         // then
@@ -374,7 +374,7 @@ public class WorkOrderIntegrationTest {
         }
 
         // when
-        Page<WorkOrder> found = workOrderService.findMine("it-me", page, size);
+        Page<WorkOrder> found = workOrderService.findMine("it-me", null, page, size);
 
         // then
         assertThat(found.getContent()).hasSize(expectedCount);
@@ -393,7 +393,7 @@ public class WorkOrderIntegrationTest {
         }
 
         // when: 1000개를 요청
-        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 1000);
+        Page<WorkOrder> found = workOrderService.findMine("it-me", null, 0, 1000);
 
         // then
         assertThat(found.getSize()).isEqualTo(50);
@@ -404,7 +404,7 @@ public class WorkOrderIntegrationTest {
     @ParameterizedTest
     @CsvSource({ "-1, 20", "0, 0", "0, -5" })
     void 잘못된_page나_size는_INVALID_REQUEST(int page, int size) {
-        assertThatThrownBy(() -> workOrderService.findMine("it-me", page, size))
+        assertThatThrownBy(() -> workOrderService.findMine("it-me", null, page, size))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST);
     }
@@ -413,7 +413,7 @@ public class WorkOrderIntegrationTest {
     void 작업지시가_없으면_빈_목록() {
         saveUser("it-me");
 
-        Page<WorkOrder> found = workOrderService.findMine("it-me", 0, 20);
+        Page<WorkOrder> found = workOrderService.findMine("it-me", null, 0, 20);
 
         assertThat(found.getContent()).isEmpty();
         assertThat(found.getTotalElements()).isZero();
@@ -563,7 +563,7 @@ public class WorkOrderIntegrationTest {
     private long countMineQueries(String loginId) {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
-        workOrderService.findMine(loginId, 0, 20).map(MyWorkOrderResponse::from);
+        workOrderService.findMine(loginId, null, 0, 20).map(MyWorkOrderResponse::from);
         return statistics.getPrepareStatementCount();
     }
 
