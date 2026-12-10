@@ -323,6 +323,26 @@ public class WorkOrderControllerTest {
         }
 
         @Test
+        @WithMockUser(username = "demotest")
+        void 내_작업지시는_status가_있으면_서비스에_그대로_넘긴다() throws Exception {
+                when(workOrderService.findMine(anyString(), any(), anyInt(), anyInt()))
+                                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+                mockMvc.perform(get("/api/workorders/mine?status=CONFIRMED")).andExpect(status().isOk());
+
+                verify(workOrderService).findMine("demotest", WorkOrderStatus.CONFIRMED, 0, 20);
+        }
+
+        @Test
+        @WithMockUser
+        void 내_작업지시의_status가_없는_값이면_400() throws Exception {
+                mockMvc.perform(get("/api/workorders/mine?status=abc"))
+                                .andExpect(status().isBadRequest())
+                                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+                verify(workOrderService, never()).findMine(anyString(), any(), anyInt(), anyInt());
+        }
+
+        @Test
         @WithMockUser
         void 내_작업지시의_page가_숫자가_아니면_400() throws Exception {
                 mockMvc.perform(get("/api/workorders/mine?page=abc"))
@@ -339,7 +359,7 @@ public class WorkOrderControllerTest {
                 verify(workOrderService, never()).findMine(anyString(), any(), anyInt(), anyInt());
         }
 
-        @Test 
+        @Test
         @WithMockUser(username = "demotest")
         void 예약을_취소하면_바뀐_작업지시가_내려온다() throws Exception {
                 WorkOrder cancelled = myWorkOrder(1L, "EQ-001");

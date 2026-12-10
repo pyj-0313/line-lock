@@ -344,6 +344,75 @@ public class WorkOrderIntegrationTest {
     }
 
     @Test
+    void 내_작업지시를_상태로_거르면_그_상태만_최근_시작순으로_나온다() {
+        // givne: 상태를 섞어서 저장
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        saveReservation(equipment, me, dt(1, 9), dt(1, 10),
+                WorkOrderStatus.COMPLETED);
+        saveReservation(equipment, me, dt(2, 9), dt(2, 10),
+                WorkOrderStatus.CANCELLED);
+        saveReservation(equipment, me, dt(3, 9), dt(3, 10),
+                WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, me, dt(4, 9), dt(4, 10),
+                WorkOrderStatus.CONFIRMED);
+
+        // when
+        Page<WorkOrder> confirmed = workOrderService.findMine("it-me", WorkOrderStatus.CONFIRMED, 0, 20);
+        Page<WorkOrder> cancelled = workOrderService.findMine("it-me", WorkOrderStatus.CANCELLED, 0, 20);
+
+        // then: 그 상태만, 거른 뒤에도 최근 시작순
+        assertThat(confirmed.getContent()).extracting(WorkOrder::getStartTime)
+                .containsExactly(dt(4, 9), dt(3, 9));
+        assertThat(cancelled.getContent()).extracting(WorkOrder::getStartTime)
+                .containsExactly(dt(2, 9));
+    }
+
+    @Test
+    void 상태로_거르면_전체_개수와_페이지_수도_거른_결과_기준이다() {
+        // given: 확정 5건, 다른 상태 2건
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        for (int day = 1; day <= 5; day++) {
+            saveReservation(equipment, me, dt(day, 9), dt(day, 10),
+                    WorkOrderStatus.CONFIRMED);
+        }
+        saveReservation(equipment, me, dt(6, 9), dt(6, 10),
+                WorkOrderStatus.CANCELLED);
+        saveReservation(equipment, me, dt(7, 9), dt(7, 10),
+                WorkOrderStatus.COMPLETED);
+
+        // when: 확정만 2건씩 첫 페이지와 마지막 페이지를 읽음
+        Page<WorkOrder> first = workOrderService.findMine("it-me",
+                WorkOrderStatus.CONFIRMED, 0, 2);
+        Page<WorkOrder> last = workOrderService.findMine("it-me",
+                WorkOrderStatus.CONFIRMED, 2, 2);
+
+        // then: 전체 7건이 아니라 거른 5건 기준 (개수 쿼리에 조건이 빠지면 7, 4가 나옴)
+        assertThat(first.getTotalElements()).isEqualTo(5);
+        assertThat(first.getTotalPages()).isEqualTo(3);
+        assertThat(first.getContent()).hasSize(2);
+        assertThat(last.getContent()).extracting(WorkOrder::getStartTime).containsExactly(dt(1, 9));
+    }
+
+    @Test
+    void 상태로_걸러도_남의_작업지시는_나오지_않는다() {
+        Equipment equipment = saveIdleEquipment();
+        User me = saveUser("it-me");
+        User other = saveUser("it-other");
+        saveReservation(equipment, me, dt(1, 9), dt(1, 10),
+                WorkOrderStatus.CONFIRMED);
+        saveReservation(equipment, other, dt(2, 9), dt(2, 10),
+                WorkOrderStatus.CONFIRMED);
+
+        Page<WorkOrder> found = workOrderService.findMine("it-me",
+                WorkOrderStatus.CONFIRMED, 0, 20);
+
+        assertThat(found.getContent()).extracting(WorkOrder::getStartTime).containsExactly(dt(1, 9));
+        assertThat(found.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
     void 시작_시간이_같은_25건을_나눠_읽어도_중복과_누락이_없고_번호_내림차순() {
         // given: 시작 시간이 모두 같아서 시간만으로는 순서가 정해지지 않음 (번호가 보조 기준)
         Equipment equipment = saveIdleEquipment();
