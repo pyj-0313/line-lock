@@ -86,7 +86,7 @@
 | GET | `/api/equipments/{id}` | 설비 한 건 | 로그인 |
 | GET | `/api/equipments/{id}/reservations?date=2026-12-11` | 설비의 날짜별 예약 현황 (`date`를 빼면 오늘) | 로그인 |
 | POST | `/api/workorders/{equipmentId}/reserve` | 예약 (`description`, `startTime`, `endTime`) | 로그인 |
-| GET | `/api/workorders/mine?page=0&size=20` | 내 작업지시 목록 | 로그인 |
+| GET | `/api/workorders/mine?status=CONFIRMED&page=0&size=20` | 내 작업지시 목록 (`status`는 선택: `CONFIRMED`, `COMPLETED`, `CANCELLED` 등, 생략하면 전체) | 로그인 |
 | GET | `/api/workorders/{id}` | 작업지시 한 건 | 본인 또는 `ADMIN` |
 | POST | `/api/workorders/{id}/cancel` | 예약 취소 | 본인 또는 `ADMIN` |
 | POST | `/api/workorders/{id}/complete` | 조기 종료 | 본인 또는 `ADMIN` |
