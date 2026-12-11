@@ -7,6 +7,14 @@ const STATUS_LABELS = {
     CANCELLED: '취소',
 };
 
+// 탭별 빈 목록 안내 (빈 문자열 키가 "전체")
+const EMPTY_MESSAGES = {
+    '': '예약한 작업지시가 없습니다.',
+    CONFIRMED: '확정된 작업지시가 없습니다.',
+    COMPLETED: '완료한 작업지시가 없습니다.',
+    CANCELLED: '취소한 작업지시가 없습니다.',
+};
+
 // 한 번에 가져올 개수 (서버의 최대값은 50)
 const PAGE_SIZE = 20;
 
@@ -179,6 +187,12 @@ function showSelectedTab() {
     });
 }
 
+// 전체 탭으로 되돌림 (메뉴로 들어올 때, 로그아웃할 때)
+function resetFilter() {
+    currentStatus = '';
+    showSelectedTab();
+}
+
 export async function loadMyWorkorders(page = 0) {
     const seq = ++requestSeq;
     currentPage = page;
@@ -198,7 +212,7 @@ export async function loadMyWorkorders(page = 0) {
         showPager(result);
 
         if (result.content.length === 0) {
-            showState('예약한 작업지시가 없습니다.');
+            showState(EMPTY_MESSAGES[currentStatus]);
         } else {
             stateBox.hidden = true;
         }
@@ -215,6 +229,7 @@ export async function loadMyWorkorders(page = 0) {
 export function clearMyWorkorders() {
     requestSeq++;
     currentPage = 0;
+    resetFilter();
     list.replaceChildren();
     pager.hidden = true;
     stateBox.hidden = true;
@@ -224,6 +239,7 @@ export function clearMyWorkorders() {
 // 메뉴로 들어올 때: 이전 안내를 지우고 첫 페이지부터 보여줌
 export function openMyWorkorders() {
     clearMessages();
+    resetFilter();
     loadMyWorkorders();
 }
 
