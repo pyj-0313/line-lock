@@ -208,6 +208,11 @@ export async function loadMyWorkorders(page = 0) {
         if (seq !== requestSeq) {
             return;
         }
+        // 보던 페이지가 사라졌으면(마지막 항목을 취소한 경우 등) 남아 있는 마지막 페이지를 다시 불러옴
+        // totalPages가 0이면 항목이 아예 없는 것이라 아래의 빈 목록 안내로 넘어감
+        if (result.totalPages > 0 && page >= result.totalPages) {
+            return loadMyWorkorders(result.totalPages - 1);
+        }
         list.replaceChildren(...result.content.map(createItem));
         showPager(result);
 
