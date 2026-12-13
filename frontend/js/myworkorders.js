@@ -7,6 +7,14 @@ const STATUS_LABELS = {
     CANCELLED: '취소',
 };
 
+// 탭별 빈 목록 안내 (빈 문자열 키가 "전체")
+const EMPTY_MESSAGES = {
+    '': '예약한 작업지시가 없습니다.',
+    CONFIRMED: '확정된 작업지시가 없습니다.',
+    COMPLETED: '완료한 작업지시가 없습니다.',
+    CANCELLED: '취소한 작업지시가 없습니다.',
+};
+
 // 한 번에 가져올 개수 (서버의 최대값은 50)
 const PAGE_SIZE = 20;
 
@@ -39,11 +47,15 @@ const nextButton = document.querySelector('#my-workorders-next');
 const pageInfo = document.querySelector('#my-workorders-page-info');
 const notice = document.querySelector('#my-workorders-notice');
 const errorMessage = document.querySelector('#my-workorders-error');
+const filter = document.querySelector('#my-workorders-filter');
+const filterTabs = filter.querySelectorAll('.filter-tab');
 
 // 요청마다 번호를 매겨서, 늦게 도착한 이전 요청의 응답을 무시하기 위한 값
 let requestSeq = 0;
 // 지금 보고 있는(또는 불러오는 중인) 페이지. 0부터 시작
 let currentPage = 0;
+// 지금 고른 상태 탭. 빈 문자열이면 전체. 다시 시도, 이전/다음, 취소 뒤 새로고침도 이 값을 그대로 씀
+let currentStatus = '';
 
 function clearMessages() {
     notice.hidden = true;
@@ -167,6 +179,20 @@ function goToPage(page) {
     pageRoot.scrollIntoView();
 }
 
+// 탭의 선택 표시를 지금 상태에 맞춤 (고른 탭만 aria-pressed="true")
+function showSelectedTab() {
+    filterTabs.forEach((tab) => {
+        tab.setAttribute('aria-pressed', String(tab.dataset.status ===
+            currentStatus));
+    });
+}
+
+// 전체 탭으로 되돌림 (메뉴로 들어올 때, 로그아웃할 때)
+function resetFilter() {
+    currentStatus = '';
+    showSelectedTab();
+}
+
 export async function loadMyWorkorders(page = 0) {
     const seq = ++requestSeq;
     currentPage = page;
@@ -176,16 +202,22 @@ export async function loadMyWorkorders(page = 0) {
     showState('불러오는 중입니다...');
 
     try {
-        const result = await request(`/api/workorders/mine?page=${page}&size=${PAGE_SIZE}`);
+        const statusQuery = currentStatus ? `&status=${currentStatus}` : '';
+        const result = await request(`/api/workorders/mine?page=${page}&size=${PAGE_SIZE}${statusQuery}`);
         // 기다리는 사이 다시 불러오거나 화면을 떠났다면 이 응답은 버림
         if (seq !== requestSeq) {
             return;
+        }
+        // 보던 페이지가 사라졌으면(마지막 항목을 취소한 경우 등) 남아 있는 마지막 페이지를 다시 불러옴
+        // totalPages가 0이면 항목이 아예 없는 것이라 아래의 빈 목록 안내로 넘어감
+        if (result.totalPages > 0 && page >= result.totalPages) {
+            return loadMyWorkorders(result.totalPages - 1);
         }
         list.replaceChildren(...result.content.map(createItem));
         showPager(result);
 
         if (result.content.length === 0) {
-            showState('예약한 작업지시가 없습니다.');
+            showState(EMPTY_MESSAGES[currentStatus]);
         } else {
             stateBox.hidden = true;
         }
@@ -202,6 +234,7 @@ export async function loadMyWorkorders(page = 0) {
 export function clearMyWorkorders() {
     requestSeq++;
     currentPage = 0;
+    resetFilter();
     list.replaceChildren();
     pager.hidden = true;
     stateBox.hidden = true;
@@ -211,10 +244,23 @@ export function clearMyWorkorders() {
 // 메뉴로 들어올 때: 이전 안내를 지우고 첫 페이지부터 보여줌
 export function openMyWorkorders() {
     clearMessages();
+    resetFilter();
     loadMyWorkorders();
 }
 
 // 이벤트 객체가 page로 넘어가지 않게 화살표 함수로 감싸고, 실패한 바로 그 페이지를 다시 불러옴
 retryButton.addEventListener('click', () => loadMyWorkorders(currentPage));
 prevButton.addEventListener('click', () => goToPage(currentPage - 1));
-nextButton.addEventListener('click', () => goToPage(currentPage + 1)); 
+nextButton.addEventListener('click', () => goToPage(currentPage + 1));
+
+// 탭 네 개에 따로 붙이지 않고 묶음 하나에 붙여서, 눌린 탭은 closest로 찾음
+filter.addEventListener('click', (event) => {
+    const tab = event.target.closest('.filter-tab');
+    if (!tab || tab.dataset.status === currentStatus) {
+        return; // 탭이 아닌 곳을 눌렀거나 이미 선택된 탭이면 아무것도 안 함
+    }
+    currentStatus = tab.dataset.status;
+    showSelectedTab();
+    clearMessages();
+    loadMyWorkorders(0);
+});
