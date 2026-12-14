@@ -8,13 +8,14 @@
         href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
     <link rel="stylesheet" href="css/style.css">
     <title>line-lock</title>
+    <link rel="icon" href="images/logo.svg" type="image/svg+xml">
 </head>
 
 <body>
     <main class="auth" id="auth-view">
         <!-- 왼쪽: 서비스 소개 -->
         <section class="auth-intro">
-            <h1>line-lock</h1>
+            <h1 class="brand"><img src="images/logo.svg" alt="" width="48" height="37">line-lock</h1>
             <p>생산설비를 더 스마트하게,<br>line-lock과 함께하세요</p>
         </section>
 
@@ -71,7 +72,8 @@
     <!-- 로그인한 뒤의 화면 (처음에는 숨김) -->
     <div class="app" id="app-view" hidden>
         <aside class="sidebar">
-            <strong class="sidebar-brand">line-lock</strong>
+            <strong class="sidebar-brand brand"><img src="images/logo.svg" alt="" width="28"
+                    height="22">line-lock</strong>
             <nav>
                 <a class="sidebar-link" id="nav-equipments" href="#" aria-current="page">설비 목록</a>
                 <a class="sidebar-link" id="nav-my-workorders" href="#">내 작업지시</a>

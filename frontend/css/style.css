@@ -83,6 +83,13 @@ button:disabled {
     cursor: not-allowed;
 }
 
+/* 로고 이미지와 글자를 한 줄에 나란히 */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
 /* 5. 로그인 화면 배치 */
 .auth {
     display: flex;
@@ -414,6 +421,16 @@ input[aria-invalid="true"] {
 
     .sidebar-logout {
         padding: 0 8px;
+    }
+
+    /* 좁은 화면에서는 로고를 줄여 메뉴가 한 줄에 남게 함 */
+    .sidebar-brand {
+        gap: 4px;
+    }
+
+    .sidebar-brand img {
+        width: 20px;
+        height: 16px;
     }
 }
 
