@@ -175,7 +175,7 @@ cd backend
 ./gradlew test
 ```
 
-Docker가 필요하다. 통합 테스트가 Testcontainers로 일회용 MySQL과 Redis를 띄운다. 현재 113개이고 모두 통과한다. GitHub Actions가 `main`, `dev`에 대한 push와 pull request마다 같은 테스트를 실행한다.
+Docker가 필요하다. 통합 테스트가 Testcontainers로 일회용 MySQL과 Redis를 띄운다. 현재 118개이고 모두 통과한다. GitHub Actions가 `main`, `dev`에 대한 push와 pull request마다 같은 테스트와 프론트 코드 검사(ESLint)를 실행한다.
 
 ### 동시성 비교 실험과 부하 테스트
 
