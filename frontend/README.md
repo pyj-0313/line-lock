@@ -42,6 +42,17 @@
 - ES modules는 `index.html` 파일을 직접 더블클릭해서 열면 동작하지 않는다.
 - 다른 주소를 쓰려면 백엔드의 `cors.allowed-origins`와 `js/api.js`의 `API_BASE_URL`을 맞춘다.
 
+## 코드 검사
+
+화면을 실행하는 데에는 필요 없고, ESLint로 검사할 때만 Node.js(24)를 쓴다. (`frontend/` 에서)
+
+```bash
+npm ci
+npm run lint
+```
+
+GitHub Actions가 `main`, `dev`에 대한 push와 pull request마다 같은 검사를 실행한다.
+
 ## 알려진 한계
 
 - **공개 회원가입**: 학습용으로 만들었다. 실제 사내 설비 시스템은 관리자가 계정을 만들어야 하므로, 배포 전에 ADMIN 전용 계정 생성 방식으로 바꾼다.

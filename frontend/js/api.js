@@ -23,7 +23,7 @@ export async function request(path, { method = 'GET', body } = {}) {
             headers,
             body: body ? JSON.stringify(body) : undefined,
         });
-    } catch (error) {
+    } catch {
         throw { message: '서버에 연결할 수 없습니다.' };
     }
 
