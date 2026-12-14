@@ -53,4 +53,25 @@ jobs:
         with:
           name: test-report
           path: backend/build/reports/tests/test
-          retention-days: 7          
+          retention-days: 7
+
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Node 24 설치
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: 코드 검사
+        run: npm run lint
