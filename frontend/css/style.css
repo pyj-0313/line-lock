@@ -103,7 +103,15 @@ button:disabled {
     justify-content: center;
     padding: var(--space-4);
     color: var(--color-surface);
-    background: var(--color-navy);
+    /* 이미지를 못 불러와도 흰 글자가 보이도록 남색을 바탕색으로 남겨 둠 */
+    background-color: var(--color-navy);
+    /* 위: 반투명 남색 덮개, 아래: 공장 사진. 먼저 쓴 것이 위에 그려짐 */
+    background-image:
+        linear-gradient(color-mix(in srgb, var(--color-navy) 80%, transparent),
+            color-mix(in srgb, var(--color-navy) 80%, transparent)),
+        url('../images/login-bg.webp');
+    background-size: cover;
+    background-position: center;
 }
 
 .auth-intro h1 {
@@ -190,6 +198,10 @@ input[aria-invalid="true"] {
         flex: none;
         padding: var(--space-3);
         text-align: center;
+    }
+
+    .auth-intro .brand {
+        justify-content: center;
     }
 
     .auth-intro h1 {
