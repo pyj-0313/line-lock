@@ -7,6 +7,9 @@ const STATUS_LABELS = {
     MAINTENANCE: '점검',
 };
 
+// 설비 그림은 4장이라 id를 4로 나눈 나머지로 돌려 씀 (같은 설비는 새로고침해도 같은 그림)
+const IMAGE_COUNT = 4;
+
 const list = document.querySelector('#equipment-list');
 const refreshButton = document.querySelector('#refresh-button');
 const stateBox = document.querySelector('#equipment-state');
@@ -26,6 +29,15 @@ function createCard(equipment) {
     const card = document.createElement('li');
     card.className = 'equipment-card';
 
+    // 꾸밈용 그림이라 alt를 비움 (스크린 리더는 아래의 설비 번호만 읽음)
+    const image = document.createElement('img');
+    image.className = 'equipment-image';
+    image.src = `images/equipment-${(equipment.id % IMAGE_COUNT) + 1}.webp`;
+    image.alt = '';
+    image.width = 400;
+    image.height = 400;
+    image.loading = 'lazy';
+
     const number = document.createElement('strong');
     number.textContent = equipment.equipmentNumber;
 
@@ -34,7 +46,7 @@ function createCard(equipment) {
     status.dataset.status = equipment.status;
     status.textContent = STATUS_LABELS[equipment.status] ?? equipment.status;
 
-    card.append(number, status);
+    card.append(image, number, status);
     // 점검 중인 설비만 예약할 수 없음 (가동 중이어도 나중 시간은 예약할 수 있어서, 서버가 시간까지 보고 판단함)
     if (equipment.status !== 'MAINTENANCE') {
         const reserveButton = document.createElement('button');

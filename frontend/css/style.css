@@ -316,6 +316,14 @@ input[aria-invalid="true"] {
     font-size: 20px;
 }
 
+/* 카드 폭에 맞춰 줄어듦. height: auto는 width/height 속성의 비율(1:1)을 유지하게 함 */
+.equipment-image {
+    align-self: center;
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+}
+
 /* 11. 상태 배지: 색 점 + 글자 (색만으로 구분하지 않음) */
 .status-badge {
     /* 기본값은 회색: 모르는 상태 값이 와도 글자는 보임 */
