@@ -388,6 +388,34 @@ input[aria-invalid="true"] {
     border-radius: var(--radius-md);
 }
 
+/* 상태 안내 아이콘. 크기는 index.html의 width/height 속성이 정함 */
+.state-icon {
+    flex-shrink: 0;
+    margin-bottom: var(--space-1);
+}
+
+.slots-state .state-icon {
+    margin-bottom: 0;
+}
+
+/* 불러오는 중 아이콘만 빙글빙글 돎 */
+.state-icon[data-kind="loading"] {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 돌리지 않음 */
+@media (prefers-reduced-motion: reduce) {
+    .state-icon[data-kind="loading"] {
+        animation: none;
+    }
+}
+
 /* 13. 좁은 화면(태블릿 이하): 사이드바를 위쪽 가로 메뉴로 바꿈 */
 @media (max-width: 900px) {
     .app {
@@ -552,8 +580,16 @@ textarea[aria-invalid="true"] {
     width: auto;
 }
 
+/* 작은 패널이라 아이콘과 글자를 한 줄에 놓음 */
 .slots-state {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
     color: var(--color-muted);
+}
+
+.slots-state p {
+    margin: 0;
 }
 
 .slots-list {

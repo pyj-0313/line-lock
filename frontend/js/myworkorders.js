@@ -1,4 +1,5 @@
 import { request } from './api.js';
+import { setStateIcon, errorIconKind } from './state-icon.js';
 
 // 서버가 주는 상태 값 -> 화면에 보여줄 글자 (모르는 값이 오면 원래 글자를 그대로 보여줌)
 const STATUS_LABELS = {
@@ -38,6 +39,7 @@ const ACTIONS = {
 
 const list = document.querySelector('#my-workorders-list');
 const stateBox = document.querySelector('#my-workorders-state');
+const stateIcon = document.querySelector('#my-workorders-state-icon');
 const stateText = document.querySelector('#my-workorders-state-text');
 const retryButton = document.querySelector('#my-workorders-retry');
 const pageRoot = document.querySelector('#my-workorders-page');
@@ -71,7 +73,8 @@ function showError(text) {
     errorMessage.textContent = text;
 }
 
-function showState(text, canRetry = false) {
+function showState(iconKind, text, canRetry = false) {
+    setStateIcon(stateIcon, iconKind);
     stateText.textContent = text;
     retryButton.hidden = !canRetry;
     stateBox.hidden = false;
@@ -199,7 +202,7 @@ export async function loadMyWorkorders(page = 0) {
 
     list.replaceChildren();
     pager.hidden = true;
-    showState('불러오는 중입니다...');
+    showState('loading', '불러오는 중입니다...');
 
     try {
         const statusQuery = currentStatus ? `&status=${currentStatus}` : '';
@@ -217,7 +220,7 @@ export async function loadMyWorkorders(page = 0) {
         showPager(result);
 
         if (result.content.length === 0) {
-            showState(EMPTY_MESSAGES[currentStatus]);
+            showState('empty', EMPTY_MESSAGES[currentStatus]);
         } else {
             stateBox.hidden = true;
         }
@@ -226,7 +229,7 @@ export async function loadMyWorkorders(page = 0) {
         if (seq !== requestSeq || error.code === 'UNAUTHORIZED') {
             return;
         }
-        showState(error.message, true);
+        showState(errorIconKind(error), error.message, true);
     }
 }
 

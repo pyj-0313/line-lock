@@ -1,4 +1,5 @@
 import { request } from './api.js';
+import { setStateIcon, errorIconKind } from './state-icon.js';
 
 // 서버가 주는 상태 값 -> 화면에 보여줄 글자
 const STATUS_LABELS = {
@@ -13,11 +14,13 @@ const IMAGE_COUNT = 4;
 const list = document.querySelector('#equipment-list');
 const refreshButton = document.querySelector('#refresh-button');
 const stateBox = document.querySelector('#equipment-state');
+const stateIcon = document.querySelector('#equipment-state-icon');
 const stateText = document.querySelector('#equipment-state-text');
 const retryButton = document.querySelector('#retry-button');
 
 //목록 자리에 안내를 보여줌. 다시 시도 버튼은 실패했을 때만 필요
-function showState(text, canRetry = false) {
+function showState(iconKind, text, canRetry = false) {
+    setStateIcon(stateIcon, iconKind);
     stateText.textContent = text;
     retryButton.hidden = !canRetry;
     stateBox.hidden = false;
@@ -63,7 +66,7 @@ function createCard(equipment) {
 
 export async function loadEquipments() {
     list.replaceChildren();
-    showState('불러오는 중입니다...');
+    showState('loading', '불러오는 중입니다...');
     refreshButton.disabled = true;
 
     try {
@@ -72,7 +75,7 @@ export async function loadEquipments() {
         list.replaceChildren(...equipments.map(createCard));
 
         if (equipments.length === 0) {
-            showState('등록된 설비가 없습니다.');
+            showState('empty', '등록된 설비가 없습니다.');
         } else {
             stateBox.hidden = true;
         }
@@ -81,7 +84,7 @@ export async function loadEquipments() {
         if (error.code === 'UNAUTHORIZED') {
             return;
         }
-        showState(error.message, true);
+        showState(errorIconKind(error), error.message, true);
     } finally {
         refreshButton.disabled = false;
     }

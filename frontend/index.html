@@ -93,6 +93,7 @@
 
                 <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
                 <div id="equipment-state" class="list-state" hidden>
+                    <img id="equipment-state-icon" class="state-icon" alt="" width="48" height="48">
                     <p id="equipment-state-text" role="status"></p>
                     <button type="button" id="retry-button" class="button-secondary">다시 시도</button>
                 </div>
@@ -115,8 +116,10 @@
                         <h3 id="slots-title">예약 현황</h3>
                         <input id="slots-date" type="date" aria-label="예약 현황 날짜">
                     </div>
-                    <p id="slots-state" class="slots-state" role="status" hidden>
-                    </p>
+                    <div id="slots-state" class="slots-state" hidden>
+                        <img id="slots-state-icon" class="state-icon" alt="" width="32" height="32">
+                        <p id="slots-state-text" role="status"></p>
+                    </div>
                     <button type="button" id="slots-retry" class="button-secondary" hidden>다시 시도</button>
                     <ul id="slots-list" class="slots-list"></ul>
                 </section>
@@ -168,6 +171,7 @@
 
                 <!-- 불러오는 중, 빈 목록, 오류를 알려주는 자리 -->
                 <div id="my-workorders-state" class="list-state" hidden>
+                    <img id="my-workorders-state-icon" class="state-icon" alt="" width="48" height="48">
                     <p id="my-workorders-state-text" role="status"></p>
                     <button type="button" id="my-workorders-retry" class="button-secondary">다시 시도</button>
                 </div>
