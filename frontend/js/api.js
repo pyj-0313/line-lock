@@ -24,7 +24,7 @@ export async function request(path, { method = 'GET', body } = {}) {
             body: body ? JSON.stringify(body) : undefined,
         });
     } catch {
-        throw { code: 'NETWORK_ERROR', message: '서버에 연결할 수 없습니다.' };
+        throw { code: 'NETWORK_ERROR', message: '서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.' };
     }
 
     // 3. 응답 읽기 (회원가입처럼 본문이 없는 응답이 있어서, 내용이 있을 때만 JSON으로 바꿈)

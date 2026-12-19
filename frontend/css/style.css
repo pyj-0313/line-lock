@@ -279,6 +279,33 @@ input[aria-invalid="true"] {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 var(--space-3);
+}
+
+/* 설명 문구가 길어져도 버튼 글자가 줄바꿈되지 않게, 줄어드는 쪽은 제목 영역 */
+.page-title button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* 페이지 제목: 시안 규격 24px / Bold */
+.page-title h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+/* 제목 아래 설명 문구 */
+.page-subtitle {
+    margin: 4px 0 0;
+    color: var(--color-muted);
+}
+
+/* 폼 제목 아래 안내 문구 (로그인, 회원가입) */
+.form-subtitle {
+    margin: 0 0 var(--space-2);
+    color: var(--color-muted);
 }
 
 .button-secondary {
@@ -314,6 +341,13 @@ input[aria-invalid="true"] {
 
 .equipment-card strong {
     font-size: 20px;
+}
+
+/* 상태별 한 줄 안내: 시안의 보조 문구(12px) */
+.equipment-message {
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-muted);
 }
 
 /* 카드 폭에 맞춰 줄어듦. height: auto는 width/height 속성의 비율(1:1)을 유지하게 함 */
@@ -485,7 +519,8 @@ input[aria-invalid="true"] {
 /* 14. 설비 예약 */
 .reserve-button {
     align-self: stretch;
-    margin-top: var(--space-1);
+    /* auto: 안내 문구 길이가 달라도 같은 줄의 카드는 버튼이 맨 아래에 나란히 놓임 */
+    margin-top: auto;
 }
 
 .reservation-form {

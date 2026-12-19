@@ -59,7 +59,7 @@ export async function loadSlots() {
     const seq = ++requestSeq;
 
     list.replaceChildren();
-    showState('loading', '불러오는 중입니다...');
+    showState('loading', '정보를 불러오는 중입니다.');
     
     try {
         const slots = await request(`/api/equipments/${equipmentId}/reservations?date=${date}`);

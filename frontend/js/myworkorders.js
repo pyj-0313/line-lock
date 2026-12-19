@@ -202,7 +202,7 @@ export async function loadMyWorkorders(page = 0) {
 
     list.replaceChildren();
     pager.hidden = true;
-    showState('loading', '불러오는 중입니다...');
+    showState('loading', '정보를 불러오는 중입니다.');
 
     try {
         const statusQuery = currentStatus ? `&status=${currentStatus}` : '';
