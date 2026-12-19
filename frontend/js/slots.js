@@ -1,7 +1,10 @@
 import { request } from './api.js';
+import { setStateIcon, errorIconKind } from './state-icon.js';
 
 const dateInput = document.querySelector('#slots-date');
-const stateText = document.querySelector('#slots-state');
+const stateBox = document.querySelector('#slots-state');
+const stateIcon = document.querySelector('#slots-state-icon');
+const stateText = document.querySelector('#slots-state-text');
 const retryButton = document.querySelector('#slots-retry');
 const list = document.querySelector('#slots-list');
 
@@ -10,14 +13,15 @@ let currentEquipmentId = null;
 // 요청마다 번호를 매겨서, 늦게 도착한 이전 요청의 응답을 무시하기 위한 값
 let requestSeq = 0;
 
-function showState(text, canRetry = false) {
+function showState(iconKind, text, canRetry = false) {
+    setStateIcon(stateIcon, iconKind);
     stateText.textContent = text;
-    stateText.hidden = false;
+    stateBox.hidden = false;
     retryButton.hidden = !canRetry;
 }
 
 function hideState() {
-    stateText.hidden = true;
+    stateBox.hidden = true;
     retryButton.hidden = true;
 }
 
@@ -55,7 +59,7 @@ export async function loadSlots() {
     const seq = ++requestSeq;
 
     list.replaceChildren();
-    showState('불러오는 중입니다...');
+    showState('loading', '불러오는 중입니다...');
     
     try {
         const slots = await request(`/api/equipments/${equipmentId}/reservations?date=${date}`);
@@ -65,7 +69,7 @@ export async function loadSlots() {
         }
         list.replaceChildren(...slots.map((slot) => createSlot(slot, date)));
         if (slots.length === 0) {
-            showState('이 날은 예약이 없습니다.');
+            showState('empty', '이 날은 예약이 없습니다.');
         } else {
             hideState();
         }
@@ -73,7 +77,7 @@ export async function loadSlots() {
         if (seq !== requestSeq || error.code === 'UNAUTHORIZED') {
             return;
         }
-        showState(error.message, true);
+        showState(errorIconKind(error), error.message, true);
     }
 }   
 
