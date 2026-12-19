@@ -8,6 +8,13 @@ const STATUS_LABELS = {
     MAINTENANCE: '점검',
 };
 
+// 상태별 한 줄 안내. 가동 중이어도 나중 시간은 예약할 수 있어서(예약하기 버튼이 있음) 그 점을 함께 알림
+const STATUS_MESSAGES = {
+    IDLE: '예약 가능합니다.',
+    RUNNING: '현재 사용 중입니다. 이후 시간은 예약할 수 있습니다.',
+    MAINTENANCE: '점검 중입니다.',
+};
+
 // 설비 그림은 4장이라 id를 4로 나눈 나머지로 돌려 씀 (같은 설비는 새로고침해도 같은 그림)
 const IMAGE_COUNT = 4;
 
@@ -50,6 +57,13 @@ function createCard(equipment) {
     status.textContent = STATUS_LABELS[equipment.status] ?? equipment.status;
 
     card.append(image, number, status);
+    // 모르는 상태 값이 오면 안내 없이 배지의 원래 글자만 보여줌
+    if (STATUS_MESSAGES[equipment.status]) {
+        const message = document.createElement('p');
+        message.className = 'equipment-message';
+        message.textContent = STATUS_MESSAGES[equipment.status];
+        card.append(message);
+    }
     // 점검 중인 설비만 예약할 수 없음 (가동 중이어도 나중 시간은 예약할 수 있어서, 서버가 시간까지 보고 판단함)
     if (equipment.status !== 'MAINTENANCE') {
         const reserveButton = document.createElement('button');
@@ -66,7 +80,7 @@ function createCard(equipment) {
 
 export async function loadEquipments() {
     list.replaceChildren();
-    showState('loading', '불러오는 중입니다...');
+    showState('loading', '정보를 불러오는 중입니다.');
     refreshButton.disabled = true;
 
     try {

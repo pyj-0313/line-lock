@@ -32,6 +32,7 @@
             <!-- 로그인 -->
             <form id="login-form">
                 <h2>로그인</h2>
+                <p class="form-subtitle">아이디와 비밀번호를 입력해주세요.</p>
 
                 <label for="login-id">아이디</label>
                 <input id="login-id" name="loginId" type="text" autocomplete="username"
@@ -48,6 +49,7 @@
             <!-- 회원가입 -->
             <form id="signup-form" hidden>
                 <h2>회원가입</h2>
+                <p class="form-subtitle">서비스 이용을 위해 회원가입해주세요.</p>
 
                 <label for="signup-id">아이디</label>
                 <input id="signup-id" name="loginId" type="text" autocomplete="username"
@@ -85,7 +87,10 @@
             <header class="app-header"><span id="user-name"></span>님</header>
             <div id="equipment-page">
                 <div class="page-title">
-                    <h2>설비 목록</h2>
+                    <div>
+                        <h2>설비 목록</h2>
+                        <p class="page-subtitle">예약 가능한 설비를 확인하고, 예약을 진행해보세요.</p>
+                    </div>
                     <button type="button" id="refresh-button" class="button-secondary">새로고침</button>
                 </div>
                 <!-- 예약 성공 안내 -->
@@ -155,7 +160,10 @@
             <!-- 내 작업지시 화면 (처음에는 숨김) -->
             <div id="my-workorders-page" hidden>
                 <div class="page-title">
-                    <h2>내 작업지시</h2>
+                    <div>
+                        <h2>내 작업지시</h2>
+                        <p class="page-subtitle">내가 예약한 작업지시 내역을 확인할 수 있습니다.</p>
+                    </div>
                 </div>
                 <!-- 상태 필터: 누른 상태만 보여줌. data-status가 서버에 보내는 값이고 "전체"는 비워 둠 -->
                 <div id="my-workorders-filter" class="filter-tabs" role="group" aria-label="작업지시 상태 선택">

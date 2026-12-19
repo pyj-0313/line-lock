@@ -126,7 +126,7 @@ navMyWorkorders.addEventListener('click', () => {
 
 window.addEventListener('auth:expired', () => {
     showLoggedOut();
-    showMessage('로그인이 만료됐습니다. 다시 로그인해주세요.');
+    showMessage('로그인이 만료되었습니다. 다시 로그인해주세요.');
 });
 
 // 4. 처음 열었을 때: 토큰이 남아 있으면 로그인 상태를 복원
